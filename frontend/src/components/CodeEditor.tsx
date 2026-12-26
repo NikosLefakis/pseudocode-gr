@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Editor, { loader, type Monaco as MonacoApi, type OnMount } from '@monaco-editor/react'
 import type * as Monaco from 'monaco-editor'
+import { MONACO_URL } from '../config'
 import { LANGUAGE_ID, registerGlossa } from '../glossaLanguage'
 import type { GlossaFile } from '../library'
 import { monacoTheme, type BaseTheme, type Colors } from '../theme'
 
-// Από CDN, ώστε ο Monaco να μένει έξω από το bundle της εφαρμογής
-loader.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/min/vs' } })
+loader.config({ paths: { vs: MONACO_URL } })
 
 const THEME = 'glossa'
 const GLYPH_MARGIN = 2   // monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN
@@ -15,6 +15,7 @@ export interface Problem { message: string; line: number }
 export interface Cursor { line: number; column: number }
 
 export interface CodeEditorProps {
+  profileId: string
   file: GlossaFile
   code: string
   readOnly: boolean
@@ -114,7 +115,7 @@ export function CodeEditor(props: CodeEditorProps) {
 
   return (
     <Editor
-      height="100%" theme={THEME} language={LANGUAGE_ID} path={`${file.id}.gls`} value={code}
+      height="100%" theme={THEME} language={LANGUAGE_ID} path={`${props.profileId || 'guest'}/${file.id}.gls`} value={code}
       beforeMount={monaco => { registerGlossa(monaco); defineTheme(monaco) }}
       onMount={onMount} onChange={onChange}
       loading={<p className="text-mute">Φόρτωση επεξεργαστή…</p>}

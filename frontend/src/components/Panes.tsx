@@ -1,13 +1,11 @@
 import { useState } from 'react'
-import { groupByCategory, OWN_FILE, plain, type GlossaFile } from '../library'
+import { groupByCategory, OWN_FILE, plain, type GlossaFile, type LibraryStatus } from '../library'
 import {
   clampFontSize, faintColors, FONT_SIZES, INITIAL_APPEARANCE, PICKERS,
   type Appearance, type Colors, type PickedColor,
 } from '../theme'
 import { Icon } from './icons'
 import { IconButton, MOD, PanelButton, PaneTitle } from './ui'
-
-export type LibraryStatus = 'loading' | 'ready' | 'error'
 
 /* ── Αρχεία ─────────────────────────────────────────────────────────────── */
 interface ExplorerProps {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { API } from '../config'
+import { API, IS_DESKTOP } from '../config'
 
 const surface = 'var(--side)', surface2 = 'var(--edit)', border = 'var(--rule)'
 const text = 'var(--ink)', text2 = 'var(--ink)', text3 = 'var(--mute)'
@@ -40,6 +40,7 @@ const FOOTER_CONTENT: Record<Exclude<FooterModalProps['which'], 'contact' | 'cre
         <p>Η προστασία των προσωπικών σας δεδομένων αποτελεί προτεραιότητα. Η παρούσα Πολιτική Απορρήτου περιγράφει ποιες πληροφορίες συλλέγονται και πώς χρησιμοποιούνται, σε συμμόρφωση με τον <strong>Γενικό Κανονισμό Προστασίας Δεδομένων (GDPR — Κανονισμός ΕΕ 2016/679)</strong>.</p>
         <h3 className="font-semibold text-sm">1. Δεδομένα που συλλέγονται</h3>
         <p>Η πλατφόρμα <strong>δεν συλλέγει</strong> προσωπικά δεδομένα (ονόματα, e-mail, διευθύνσεις IP ή cookies τρίτων). Δεν απαιτείται εγγραφή ή σύνδεση.</p>
+        <p>Αν φτιάξετε προφίλ, το όνομα, ο κώδικας, οι λυμένες ασκήσεις και τα χρώματά σας αποθηκεύονται <strong>μόνο στον browser σας</strong>. Το όνομα του προφίλ δεν στέλνεται στον διακομιστή. Το προφίλ δεν έχει κωδικό, άρα μπορεί να το ανοίξει όποιος χρησιμοποιεί την ίδια συσκευή. Το διαγράφετε από το «Προφίλ».</p>
         <h3 className="font-semibold text-sm">2. Κώδικας & Εκτέλεση</h3>
         <p>Ο κώδικας που υποβάλλεται για εκτέλεση ή αξιολόγηση επεξεργάζεται στιγμιαία στον διακομιστή και <strong>δεν αποθηκεύεται</strong> σε βάση δεδομένων ούτε κοινοποιείται σε τρίτους.</p>
         <h3 className="font-semibold text-sm">3. Τεχνικά Δεδομένα</h3>
@@ -60,6 +61,7 @@ const FOOTER_CONTENT: Record<Exclude<FooterModalProps['which'], 'contact' | 'cre
         <p>Τα cookies είναι μικρά αρχεία κειμένου που αποθηκεύονται στη συσκευή σας από το πρόγραμμα περιήγησης κατά την επίσκεψή σας σε έναν ιστότοπο.</p>
         <h3 className="font-semibold text-sm">2. Cookies που χρησιμοποιούμε</h3>
         <p>Χρησιμοποιούμε <strong>αποκλειστικά τεχνικά/λειτουργικά cookies</strong> που είναι απολύτως απαραίτητα για τη σωστή λειτουργία της πλατφόρμας (π.χ. αποθήκευση θέματος εμφάνισης, μεγέθους γραμματοσειράς). Αυτά τα cookies <strong>δεν απαιτούν τη συγκατάθεσή σας</strong> βάσει νόμου.</p>
+        <p>Τα προφίλ και ο κώδικάς σας αποθηκεύονται στην τοπική μνήμη του browser (localStorage), όχι σε cookies.</p>
         <h3 className="font-semibold text-sm">3. Cookies Τρίτων</h3>
         <p>Η πλατφόρμα <strong>δεν χρησιμοποιεί</strong> cookies τρίτων, cookies διαφήμισης, cookies ανάλυσης συμπεριφοράς (analytics) ή cookies κοινωνικών δικτύων.</p>
         <h3 className="font-semibold text-sm">4. Διαχείριση Cookies</h3>
@@ -68,6 +70,13 @@ const FOOTER_CONTENT: Record<Exclude<FooterModalProps['which'], 'contact' | 'cre
     ),
   },
 }
+
+const DESKTOP_PRIVACY = (
+  <div className="space-y-4 text-sm leading-relaxed">
+    <p>Η εφαρμογή δουλεύει χωρίς σύνδεση στο ίντερνετ. Ο κώδικας εκτελείται και ελέγχεται <strong>στον υπολογιστή σας</strong> και δεν στέλνεται πουθενά.</p>
+    <p>Τα προφίλ, ο κώδικας, οι λυμένες ασκήσεις και τα χρώματα αποθηκεύονται μόνο σε αυτόν τον υπολογιστή. Τα προφίλ δεν έχουν κωδικό, άρα μπορεί να τα ανοίξει όποιος τον χρησιμοποιεί. Τα διαγράφετε από το «Προφίλ».</p>
+  </div>
+)
 
 function ContactForm({ onClose }: Pick<FooterModalProps, 'onClose'>) {
   const [name, setName]       = useState('')
@@ -180,15 +189,15 @@ function CreditsBody({ onReport }: { onReport: () => void }) {
       {/* Report bug section */}
       <div className="rounded-xl border p-3" style={{ borderColor: border, background: surface2 }}>
         <div className="text-xs font-semibold uppercase tracking-wider opacity-50 mb-2" style={{ color: text }}>Αναφορά Τεχνικού Προβλήματος</div>
-        <p className="text-xs mb-3" style={{ color: text3 }}>Εντόπισες κάποιο σφάλμα ή έχεις πρόταση βελτίωσης; Στείλε μήνυμα και θα το εξετάσω άμεσα.</p>
-        <button onClick={onReport}
+        <p className="text-xs mb-3" style={{ color: text3 }}>Εντόπισες κάποιο σφάλμα ή έχεις πρόταση βελτίωσης; {IS_DESKTOP ? 'Θα με βρεις στη σελίδα μου, στον σύνδεσμο από πάνω.' : 'Στείλε μήνυμα και θα το εξετάσω άμεσα.'}</p>
+        {!IS_DESKTOP && <button onClick={onReport}
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-80"
           style={{ background: 'var(--hover)', color: 'var(--kw)', border: '1px solid var(--rule)' }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-4 h-4" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
           Αναφορά Προβλήματος
-        </button>
+        </button>}
       </div>
 
       <p className="text-xs opacity-30 pt-1">© {new Date().getFullYear()} pseudocode.gr</p>
@@ -239,7 +248,7 @@ export function FooterModal({ which, onClose, onSwitchTo }: FooterModalProps) {
             ? <ContactForm onClose={onClose} />
             : isCredits
               ? <CreditsBody onReport={() => onSwitchTo('contact')} />
-              : content!.body
+              : IS_DESKTOP ? DESKTOP_PRIVACY : content!.body
           }
         </div>
 

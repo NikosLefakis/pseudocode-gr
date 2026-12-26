@@ -13,6 +13,8 @@ export interface GlossaFile {
   inputs?: string[]
 }
 
+export type LibraryStatus = 'loading' | 'ready' | 'error'
+
 interface ApiExercise {
   id: string; title: string; category: string; difficulty: string
   description: string; starter_code: string; test_count: number
@@ -23,7 +25,7 @@ interface ApiExample {
 
 export const OWN_FILE: GlossaFile = {
   id: 'own', kind: 'own', title: 'Ο κώδικάς μου', category: 'Δικά μου',
-  text: 'Γράψε εδώ ό,τι πρόγραμμα θέλεις. Αποθηκεύεται αυτόματα σε αυτόν τον browser.',
+  text: 'Γράψε εδώ ό,τι πρόγραμμα θέλεις. Αποθηκεύεται αυτόματα σε αυτή τη συσκευή.',
   starter: '', fileName: 'κώδικας.gls',
 }
 

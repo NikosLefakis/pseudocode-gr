@@ -1,5 +1,5 @@
 import type * as Monaco from 'monaco-editor'
-import { isRecord, readStored, writeStored } from './storage.ts'
+import { isRecord, profileKey, readStored, writeStored } from './storage.ts'
 
 export type BaseTheme = 'dark' | 'light'
 
@@ -133,11 +133,11 @@ export function monacoTheme(colors: Colors, scheme: BaseTheme): Monaco.editor.IS
   }
 }
 
-const APPEARANCE_KEY = 'glossa-appearance'
+export const APPEARANCE_KEY = 'glossa-appearance'
 const HEX = /^#[0-9a-f]{6}$/i
 
-export function loadAppearance(): Appearance {
-  const saved = readStored(APPEARANCE_KEY)
+export function loadAppearance(profileId = ''): Appearance {
+  const saved = readStored(profileKey(APPEARANCE_KEY, profileId))
   if (!isRecord(saved)) return INITIAL_APPEARANCE
   const own = isRecord(saved.own) ? saved.own : {}
   return {
@@ -147,7 +147,8 @@ export function loadAppearance(): Appearance {
   }
 }
 
-export const saveAppearance = (appearance: Appearance) => writeStored(APPEARANCE_KEY, appearance)
+export const saveAppearance = (appearance: Appearance, profileId = '') =>
+  writeStored(profileKey(APPEARANCE_KEY, profileId), appearance)
 
 export const clampFontSize = (size: number) =>
   Number.isFinite(size) && size ? Math.min(FONT_SIZES.max, Math.max(FONT_SIZES.min, size)) : FONT_SIZES.initial

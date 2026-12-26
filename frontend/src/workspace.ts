@@ -1,5 +1,5 @@
 import { OWN_FILE } from './library.ts'
-import { isRecord, readStored, writeStored } from './storage.ts'
+import { isRecord, profileKey, readStored, writeStored } from './storage.ts'
 
 /** Ό,τι κρατά ο browser για τη δουλειά του μαθητή. */
 export interface Workspace {
@@ -9,13 +9,13 @@ export interface Workspace {
   solved: string[]
 }
 
-const WORKSPACE_KEY = 'glossa-workspace'
+export const WORKSPACE_KEY = 'glossa-workspace'
 const EMPTY: Workspace = { codes: {}, open: [OWN_FILE.id], active: OWN_FILE.id, solved: [] }
 
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
 
-export function loadWorkspace(): Workspace {
-  const saved = readStored(WORKSPACE_KEY)
+export function loadWorkspace(profileId = ''): Workspace {
+  const saved = readStored(profileKey(WORKSPACE_KEY, profileId))
   if (!isRecord(saved)) return EMPTY
   const codes = isRecord(saved.codes) ? saved.codes : {}
   const open  = strings(saved.open)
@@ -27,7 +27,8 @@ export function loadWorkspace(): Workspace {
   }
 }
 
-export const saveWorkspace = (workspace: Workspace) => writeStored(WORKSPACE_KEY, workspace)
+export const saveWorkspace = (workspace: Workspace, profileId = '') =>
+  writeStored(profileKey(WORKSPACE_KEY, profileId), workspace)
 
 export const openFile = (w: Workspace, id: string): Workspace =>
   ({ ...w, active: id, open: w.open.includes(id) ? w.open : [...w.open, id] })

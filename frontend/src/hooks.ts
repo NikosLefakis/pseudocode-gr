@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { executeSocketUrl } from './config'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { API, executeSocketUrl } from './config'
+import { fetchLibrary, type GlossaFile, type LibraryStatus } from './library'
 import { IDLE, runReducer, type ServerEvent } from './runState'
 import { shortcutFor, type Shortcut } from './shortcuts'
-import { colorsFor, loadAppearance, saveAppearance } from './theme'
+import { colorsFor, loadAppearance, saveAppearance, type Appearance } from './theme'
 
 export function useMaxWidth(width: number): boolean {
   const query = `(max-width: ${width - 1}px)`
@@ -16,17 +17,36 @@ export function useMaxWidth(width: number): boolean {
   return matches
 }
 
-/** Τα χρώματα του χρήστη, εφαρμοσμένα στη σελίδα ως μεταβλητές CSS. */
-export function useAppearance() {
-  const [appearance, setAppearance] = useState(loadAppearance)
+/** Οι ασκήσεις και τα παραδείγματα του διακομιστή. */
+export function useLibrary() {
+  const [files, setFiles]   = useState<GlossaFile[]>([])
+  const [status, setStatus] = useState<LibraryStatus>('loading')
+  const load = useCallback(() => {
+    setStatus('loading')
+    fetchLibrary(API)
+      .then(loaded => { setFiles(loaded); setStatus('ready') })
+      .catch(() => setStatus('error'))
+  }, [])
+  useEffect(load, [load])
+  return { files, status, load }
+}
+export type Library = ReturnType<typeof useLibrary>
+
+/** Εφαρμόζει τα χρώματα στη σελίδα ως μεταβλητές CSS. */
+export function useColors(appearance: Appearance) {
   const { colors, scheme } = useMemo(() => colorsFor(appearance), [appearance])
   useLayoutEffect(() => {
     const { style } = document.documentElement
     for (const [name, value] of Object.entries(colors)) style.setProperty(`--${name}`, value)
     style.colorScheme = scheme
   }, [colors, scheme])
-  useEffect(() => { saveAppearance(appearance) }, [appearance])
-  return { appearance, setAppearance, colors, scheme }
+  return { colors, scheme }
+}
+
+export function useAppearance(profileId: string) {
+  const [appearance, setAppearance] = useState(() => loadAppearance(profileId))
+  useEffect(() => { saveAppearance(appearance, profileId) }, [appearance, profileId])
+  return { appearance, setAppearance, ...useColors(appearance) }
 }
 
 export function useShortcuts(actions: Record<Shortcut, () => void>) {

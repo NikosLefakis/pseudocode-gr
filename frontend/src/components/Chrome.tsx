@@ -1,5 +1,7 @@
+import { IS_DESKTOP } from '../config'
 import type { ReactNode } from 'react'
 import { isActive, type RunState } from '../runState'
+import { isGuest, type Profile } from '../profiles'
 import type { InfoPage } from './FooterModal'
 import { Icon, Logo } from './icons'
 import { MOD } from './ui'
@@ -28,16 +30,24 @@ export function RunButtons({ run, onRun, onStep, onStop, compact }: RunActions &
 }
 
 /* ── Πάνω μπάρα ─────────────────────────────────────────────────────────── */
-export const TopBar = ({ onSearch, children }: { onSearch: () => void; children?: ReactNode }) => (
+interface TopBarProps { profile: Profile; onProfile: () => void; onSearch: () => void; children?: ReactNode }
+
+export const TopBar = ({ profile, onProfile, onSearch, children }: TopBarProps) => (
   <header className="flex h-[52px] shrink-0 items-center gap-3.5 border-b border-rule bg-bar px-3">
     <Logo />
-    <strong className="shrink-0 text-base lg:w-[150px]">pseudocode.gr</strong>
+    <strong className="hidden shrink-0 text-base sm:block lg:w-[150px]">pseudocode.gr</strong>
     <button type="button" onClick={onSearch} aria-label="Βρες αρχείο ή εντολή"
       className="flex min-h-[38px] min-w-0 max-w-[380px] flex-1 items-center justify-between gap-3 overflow-hidden whitespace-nowrap rounded-[5px] border border-rule bg-edit px-3 text-mute hover:bg-hover">
       <span className="truncate">Βρες αρχείο ή εντολή</span>
       <kbd className="hidden font-mono text-[13px] font-semibold lg:block">{MOD}K</kbd>
     </button>
-    {children && <div className="ml-auto">{children}</div>}
+    <div className="ml-auto flex items-center gap-2">
+      {children}
+      <button type="button" onClick={onProfile} aria-haspopup="dialog" title="Προφίλ"
+        className="max-w-[130px] truncate rounded-[5px] border border-rule px-3 min-h-[40px] font-semibold hover:bg-hover">
+        {isGuest(profile) ? 'Προφίλ' : profile.name}
+      </button>
+    </div>
   </header>
 )
 
@@ -61,9 +71,11 @@ export const ViewRail = ({ view, onView, horizontal = false }: { view: View | nu
 )
 
 /* ── Κάτω μπάρα ─────────────────────────────────────────────────────────── */
-const INFO_PAGES: [InfoPage, string][] = [
+const ALL_PAGES: [InfoPage, string][] = [
   ['terms', 'Όροι χρήσης'], ['privacy', 'Απόρρητο'], ['cookies', 'Cookies'], ['credits', 'Αναφορά'], ['contact', 'Επικοινωνία'],
 ]
+// Οι όροι, τα cookies και η φόρμα επικοινωνίας αφορούν το site· η εφαρμογή δεν μιλά με διακομιστή
+const INFO_PAGES = IS_DESKTOP ? ALL_PAGES.filter(([id]) => id === 'privacy' || id === 'credits') : ALL_PAGES
 
 export const InfoLinks = ({ onOpen, className = '' }: { onOpen: (page: InfoPage) => void; className?: string }) => (
   <div role="contentinfo" className={`flex text-[13px] text-mute ${className}`}>
