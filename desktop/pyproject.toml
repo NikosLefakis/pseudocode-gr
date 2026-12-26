@@ -1,0 +1,20 @@
+[project]
+name = "pseudocode-desktop"
+version = "1.0.0"
+description = "Το pseudocode.gr σε παράθυρο, χωρίς σύνδεση στο ίντερνετ"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "websockets",
+  "pydantic",
+  "python-multipart",
+  "pywebview ; sys_platform != 'linux'",
+  "pywebview[pyside6] ; sys_platform == 'linux'",
+]
+
+[dependency-groups]
+dev = ["pyinstaller", "pillow", "pytest", "httpx"]
+
+[tool.uv]
+package = false

@@ -1,0 +1,5 @@
+.venv/
+build/
+renderer/
+dist/
+__pycache__/

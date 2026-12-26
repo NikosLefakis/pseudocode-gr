@@ -118,6 +118,32 @@
 (`backend/interpreter/checker.py`). Κάθε υποπρόγραμμα βλέπει μόνο τις δικές του μεταβλητές, και οι παράμετροι
 δηλώνονται στις `ΜΕΤΑΒΛΗΤΕΣ` του. Στην εκτέλεση, η χρήση μεταβλητής που δεν έχει πάρει τιμή είναι σφάλμα.
 
+## Εφαρμογή για υπολογιστή (`desktop/`)
+
+Το ίδιο IDE σε δικό του παράθυρο ([pywebview](https://pywebview.flowrl.com)), για macOS, Windows και Linux.
+Δουλεύει χωρίς ίντερνετ: έχει μέσα Python, τον διερμηνευτή του `backend/`, τον editor και τις γραμματοσειρές.
+Το πακέτο φτιάχνεται από τα `frontend/` και `backend/`, δεν υπάρχει δεύτερο αντίγραφο του κώδικα.
+
+| Αρχείο | Τι κάνει |
+|--------|----------|
+| `app.py` | Το παράθυρο και τα ελληνικά του μενού |
+| `server.py` | Σελίδα και API στο `127.0.0.1:27813`, κλειστά σε άλλες ιστοσελίδες |
+| `scripts/build-renderer.js` | Χτίζει το `frontend/` για χρήση χωρίς ίντερνετ |
+| `pseudocode.spec` | Το πακέτο (PyInstaller) |
+
+Χρειάζονται Node 22 και [uv](https://docs.astral.sh/uv/). Από τον φάκελο `desktop/`:
+
+```bash
+node scripts/build-renderer.js
+uv run app.py                                      # άνοιγμα χωρίς πακέτο
+uv run pytest tests
+uv run pyinstaller pseudocode.spec --noconfirm     # dist/Pseudocode.app, ή φάκελος dist/Pseudocode
+```
+
+Το PyInstaller φτιάχνει πακέτο μόνο για το σύστημα όπου τρέχει. Για όλα μαζί υπάρχει το
+`.github/workflows/desktop.yml` (GitHub → Actions → Desktop app → Run workflow).
+Τα πακέτα δεν έχουν ψηφιακή υπογραφή εκδότη, άρα macOS και Windows προειδοποιούν στο πρώτο άνοιγμα.
+
 ## API Endpoints
 
 | Method | Path | Description |
@@ -169,7 +195,8 @@ npm run dev      # http://localhost:5173
 ```
 
 ### Δομή του frontend
-- `src/App.tsx`: συνδέει τα κομμάτια· `src/components/`: η εμφάνιση.
+- `src/App.tsx`: αρχική σελίδα ή περιβάλλον εργασίας (`src/Ide.tsx`)· `src/components/`: η εμφάνιση.
+- `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή.
 - `src/theme.ts`, `workspace.ts`, `runState.ts`, `explain.ts`, `shortcuts.ts`: λογική χωρίς React, με τεστ στο `tests/`.
 - `src/hooks.ts`: WebSocket, χρώματα και συντομεύσεις μέσα στο React.
 
