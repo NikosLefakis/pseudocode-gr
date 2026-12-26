@@ -54,54 +54,79 @@ body {
 
 /* ── Αρχική σελίδα ──────────────────────────────────────────────────────────── */
 html { scroll-behavior: smooth; }
-.display { font-family: 'GFS Neohellenic', 'Inter', system-ui, sans-serif; letter-spacing: -.01em; word-spacing: -.14em; }
+.display { font-family: 'Commissioner', 'Inter', system-ui, sans-serif; font-weight: 800; letter-spacing: -.035em; }
+:root { --out: cubic-bezier(.16, 1, .3, 1); }
 
-.cta, .big-button { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; transition: transform .2s var(--spring); }
+.cta, .big-button { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; transition: transform .2s var(--out), background-color .2s; }
 .cta { gap: 8px; border-radius: 5px; background: var(--go); color: var(--on-go); }
-.big-button { gap: 12px; min-height: 64px; padding: 8px 22px; border-radius: 18px; font-size: 1.125rem; }
-.cta:hover { transform: translateY(-1px); }
-.big-button:hover { transform: translateY(-3px) rotate(-1deg); }
-.cta:active, .big-button:active { transform: translateY(1px) scale(.98); }
+.big-button { gap: 12px; min-height: 58px; padding: 8px 24px; border-radius: 10px; font-size: 1.0625rem; }
+.cta:active, .big-button:active { transform: scale(.98); }
+@media (hover: hover) { .cta:hover, .big-button:hover { transform: translateY(-2px); } }
 
 .code-view { --line: 1.8em; line-height: var(--line); }
-.now-bar { position: absolute; inset-inline: 0; height: var(--line); background: var(--now); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.now-bar { position: absolute; inset-inline: 0; height: var(--line); background: var(--now); box-shadow: inset 3px 0 var(--kw); transition: transform .28s var(--out); }
+
+/* Είσοδος: οι γραμμές του τίτλου ανεβαίνουν πίσω από μάσκα. Το περιθώριο χωρά τους τόνους και τα πόδια των γραμμάτων */
+@keyframes line-up { from { transform: translateY(112%); } }
+.line { display: block; overflow: hidden; margin: -.14em 0; padding: .14em 0; white-space: nowrap; }
+.line > span { display: block; animation: line-up .9s var(--out) backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.rise { animation: rise .7s .3s var(--out) backwards; }
+@keyframes window-in { from { opacity: 0; transform: translateY(70px); } }
+.window-in { animation: window-in 1s .35s var(--out) backwards; }
+
+/* Η τιμή κυλά σαν μετρητής */
+.roll { overflow: hidden; }
+.roll > span { animation: line-up .4s var(--out); }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -2% 0 0); } }
+.wipe { animation: wipe .4s var(--out); }
 
 /* Ο κουμπαράς */
-:root { --spring: cubic-bezier(.34, 1.56, .64, 1); }
-.pig { --pig: color-mix(in srgb, var(--op) 38%, var(--edit)); overflow: visible; }
-.pig-fill { transition: transform .5s .3s cubic-bezier(.2, .8, .2, 1); }
+.pig { --pig: color-mix(in srgb, var(--op) 34%, var(--edit)); overflow: visible; }
+.pig-fill { transition: transform .5s .3s var(--out); }
 @keyframes coin { from { transform: translateY(-64px); opacity: 0; } 30% { opacity: 1; } 85% { transform: translateY(32px); opacity: 1; } to { transform: translateY(48px); opacity: 0; } }
 .pig-coin { animation: coin .42s cubic-bezier(.5, 0, .9, .6) both; }
-@keyframes gulp { 40% { transform: scale(1.06, .93); } 70% { transform: scale(.98, 1.03); } }
+@keyframes gulp { 40% { transform: scale(1.05, .95); } 70% { transform: scale(.99, 1.02); } }
 .pig-body { transform-origin: 124px 192px; animation: gulp .4s .32s ease-out; }
-@keyframes hop { 0%, 100% { transform: none; } 30% { transform: translateY(-26px) rotate(-5deg); } 55% { transform: none; } 75% { transform: translateY(-12px) rotate(4deg); } }
-.pig-happy { animation: hop .9s .1s ease-out; }
+@keyframes hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-22px); } }
+.pig-happy { animation: hop .7s .5s ease-in-out; }
 @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 .pig-eye { transform-origin: 181px 86px; animation: blink 3.4s 1; }
 
-.speech { position: relative; padding: 14px 18px; border-radius: 18px; background: var(--ink); color: var(--edit); }
-.speech::before { content: ''; position: absolute; left: -9px; bottom: 16px; border: 9px solid transparent; border-right-color: var(--ink); border-left: 0; }
-.speech-up { background: var(--edit); color: var(--ink); }
-.speech-up::before { left: 28px; top: -10px; bottom: auto; border: 9px solid transparent; border-bottom: 10px solid var(--edit); border-top: 0; }
-
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-.rise { animation: rise .5s cubic-bezier(.2, .8, .2, 1) backwards; }
-@keyframes pop { from { opacity: 0; transform: scale(.6); } }
-.pop-in { animation: pop .3s var(--spring); }
-
 /* Σκηνές: παίζουν όταν φανούν */
-@keyframes draw { from { clip-path: inset(0 100% 0 0); } }
+.slide { transition: opacity .35s, transform .7s var(--out), visibility .35s; }
+.slide-past, .slide-next { opacity: 0; visibility: hidden; }
+.slide-past { transform: translateY(-48px); }
+.slide-next { transform: translateY(48px); }
+@media (min-width: 1024px) {
+  .chapter { transition: opacity .4s; }
+  .chapter[data-current=false] { opacity: .28; }
+}
 .squiggle { position: relative; }
 .squiggle::after {
-  content: ''; position: absolute; inset: auto 0 -9px; height: 7px; background: var(--bad);
+  content: ''; position: absolute; inset: auto 0 -1px; height: 7px; background: var(--bad);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 3.500q3.500-5 7 0t7 0' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") left center / 14px 7px repeat-x;
 }
-.scene-on .squiggle::after { animation: draw .6s .25s ease-out backwards; }
-.scene-on .pop-late { animation: pop .35s .8s var(--spring) backwards; }
-.scene-on .tick { animation: pop .35s var(--spring) backwards; }
-.scene-off .squiggle::after, .scene-off .pop-late, .scene-off .tick { opacity: 0; }
-.swatch { transition: transform .2s var(--spring); }
-.swatch:hover, .swatch[aria-pressed=true] { transform: scale(1.12); }
+.scene-on .squiggle::after { animation: wipe .6s .3s var(--out) backwards; }
+.scene-on .wipe-late { animation: rise .5s .8s var(--out) backwards; }
+.scene-on .tick { animation: wipe .35s var(--out) backwards; }
+.scene-off .squiggle::after, .scene-off .wipe-late, .scene-off .tick { opacity: 0; }
+
+.check svg { width: 22px; height: 22px; }
+.swatch-face { transition: box-shadow .2s; }
+.swatch[aria-pressed=true] .swatch-face { box-shadow: 0 0 0 2px var(--edit), 0 0 0 4px var(--ink); }
+.swatch-accent { transform-origin: bottom; transition: transform .45s var(--out); }
+.swatch[aria-pressed=true] .swatch-accent { transform: scaleY(1.8); }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+.download-row { transition: padding-left .45s var(--out); }
+.download-arrow { transition: transform .45s var(--out); }
+.download-arrow svg { width: 34px; height: 34px; }
+@media (hover: hover) {
+  .swatch:hover .swatch-accent { transform: scaleY(1.8); }
+  .download-row:hover { padding-left: 20px; }
+  .download-row:hover .download-arrow { transform: translateY(6px); }
+}
 
 /* ── Mobile ─────────────────────────────────────────────────────────────────── */
 /* Remove tap delay on interactive elements */

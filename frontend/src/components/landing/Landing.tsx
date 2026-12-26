@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DOWNLOADS, visitorSystem, type System } from '../../downloads'
 import { useColors, type Library } from '../../hooks'
 import type { Profile } from '../../profiles'
@@ -8,11 +8,12 @@ import { Dialog } from '../Dialog'
 import { FooterModal, type InfoPage } from '../FooterModal'
 import { Icon, Logo } from '../icons'
 import { Entry } from './Entry'
-import { Features } from './Features'
 import { Pig } from './Pig'
 import { PiggyRun } from './PiggyRun'
+import { Story } from './Story'
+import { useSeen } from './motion'
 
-const WRAP = 'mx-auto w-full max-w-[1200px] px-5 sm:px-8'
+const WRAP = 'mx-auto w-full max-w-[1360px] px-5 sm:px-10'
 
 export function Landing({ library, onEnter }: { library: Library; onEnter: (profile: Profile) => void }) {
   const [appearance, setAppearance] = useState(INITIAL_APPEARANCE)
@@ -26,46 +27,33 @@ export function Landing({ library, onEnter }: { library: Library; onEnter: (prof
     onEnter(profile)
   }
   const openInBrowser = (
-    <button type="button" onClick={() => setEntering(true)} className="big-button border-2 border-current">Άνοιξέ το στον browser</button>
+    <button type="button" onClick={() => setEntering(true)} className="big-button border border-current">Άνοιξέ το στον browser</button>
   )
   return (
-    <div lang="el" className="min-h-dvh overflow-x-clip bg-edit text-base leading-normal text-ink transition-colors duration-300">
-      <header className={`${WRAP} flex min-h-[76px] items-center justify-between gap-3`}>
+    <div lang="el" className="min-h-dvh overflow-x-clip bg-edit text-base leading-normal text-ink">
+      <header className={`${WRAP} flex min-h-[80px] items-center justify-between gap-3`}>
         <strong className="flex items-center gap-2.5 text-base sm:gap-3 sm:text-lg"><Logo />pseudocode.gr</strong>
-        <a href="#lipsi" className="flex min-h-[44px] items-center whitespace-nowrap font-bold text-kw underline decoration-2 underline-offset-8">Κατέβασέ το</a>
+        <a href="#lipsi" className="flex min-h-[44px] items-center rounded-lg bg-ink px-5 font-bold text-edit">Κατέβασμα</a>
       </header>
       <main>
-        <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] items-center gap-10 pb-16 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14 lg:pb-24 lg:pt-2`}>
+        <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-8 pb-10 pt-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:items-end lg:pb-14 lg:pt-12`}>
+          <h1 className="display text-[clamp(44px,12.2vw,108px)] leading-[.98] lg:text-[clamp(64px,7.4vw,108px)]">
+            {['Δες τον', 'κώδικά σου', 'να τρέχει'].map((text, i) => (
+              <span key={text} className="line"><span style={{ animationDelay: `${i * 90}ms` }}>{text}</span></span>
+            ))}
+          </h1>
           <div className="rise">
-            <h1 className="display text-[clamp(40px,12.4vw,84px)] font-bold leading-[.95] lg:text-[clamp(56px,5.8vw,84px)]">
-              <span className="block whitespace-nowrap">Γράψε ΓΛΩΣΣΑ</span> και δες την <span className="whitespace-nowrap">να τρέχει</span>
-            </h1>
-            <p className="max-w-[34ch] pt-6 text-xl text-mute sm:text-2xl">Για την ΑΕΠΠ της Γ΄ Λυκείου. Βλέπεις τι κάνει κάθε εντολή, μία μία.</p>
-            <div className="flex flex-wrap gap-3 pt-8">
-              <DownloadButton />{openInBrowser}
-            </div>
+            <p className="max-w-[38ch] text-lg text-mute sm:text-xl">Η ΓΛΩΣΣΑ της ΑΕΠΠ, εντολή προς εντολή. Βλέπεις ποια γραμμή εκτελείται και πώς αλλάζει κάθε μεταβλητή.</p>
+            <div className="flex flex-wrap gap-3 pt-7"><DownloadButton />{openInBrowser}</div>
           </div>
-          <PiggyRun />
+        </div>
+        <div className={`${WRAP} window-in`}><PiggyRun /></div>
+
+        <div className={`${WRAP} pt-20 lg:pt-10`}>
+          <Story exercises={library.files.filter(f => f.kind === 'exercise').length} appearance={appearance} onAppearance={setAppearance} />
         </div>
 
-        <div className={WRAP}>
-          <Features exercises={library.files.filter(f => f.kind === 'exercise').length} appearance={appearance} onAppearance={setAppearance} />
-        </div>
-
-        <section id="lipsi" aria-labelledby="lipsi-title" className="mt-48 bg-go text-on-go sm:mt-56">
-          <div className={`${WRAP} relative pb-16 pt-14 lg:pb-20 lg:pt-20`}>
-            <Pig amount={100} happy className="absolute bottom-full right-6 -mb-4 w-[190px] sm:right-16 sm:w-[250px]" />
-            <h2 id="lipsi-title" className="display text-[clamp(44px,7vw,92px)] font-bold leading-[.95]">Πάρ’ το στον υπολογιστή σου</h2>
-            <p className="max-w-[46ch] pt-5 text-xl sm:text-2xl">Είναι δωρεάν, δεν ζητά λογαριασμό και δουλεύει χωρίς ίντερνετ.</p>
-            <ul className="flex flex-wrap gap-3 pt-9">
-              {DOWNLOADS.map(system => <li key={system.id}><DownloadLink system={system} /></li>)}
-            </ul>
-            <p className="max-w-[62ch] pt-6">
-              Στο Mac, την πρώτη φορά, επίτρεψε το άνοιγμα από τις Ρυθμίσεις, στο «Απόρρητο και ασφάλεια». Από κινητό ή tablet, άνοιξέ το στον browser.
-            </p>
-            <div className="pt-6">{openInBrowser}</div>
-          </div>
-        </section>
+        <Download>{openInBrowser}</Download>
       </main>
       <footer className="bg-bar py-4"><InfoLinks onOpen={setInfoPage} className={`${WRAP} flex-wrap !px-3 sm:!px-6`} /></footer>
       {entering && <Dialog title="Καλώς ήρθες" onClose={() => setEntering(false)}><Entry onEnter={enter} /></Dialog>}
@@ -80,9 +68,32 @@ function DownloadButton() {
   return system?.url ? <a href={system.url} download className="big-button bg-go text-on-go">{Icon.download}Κατέβασέ το για {system.name}</a> : null
 }
 
-const DownloadLink = ({ system: { name, detail, url } }: { system: System }) => {
-  const text = <span className="text-left leading-tight"><span className="block">{name}</span><span className="block text-sm font-medium">{url ? detail : 'Ετοιμάζεται'}</span></span>
-  return url
-    ? <a href={url} download className="big-button min-w-[210px] bg-on-go text-go">{Icon.download}{text}</a>
-    : <span className="flex min-h-[64px] min-w-[170px] items-center rounded-[18px] border-2 border-dashed border-current px-6 text-lg font-bold">{text}</span>
+function Download({ children }: { children: ReactNode }) {
+  const [ref, seen] = useSeen<HTMLDivElement>(0.5)
+  return (
+    <section id="lipsi" aria-labelledby="lipsi-title" className="mt-20 bg-go text-on-go lg:mt-0">
+      <div className={`${WRAP} py-16 lg:py-24`}>
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-2">
+          <h2 id="lipsi-title" className="display text-[clamp(44px,9.4vw,128px)] leading-[.98]">Κατέβασέ το<br />δωρεάν</h2>
+          <div ref={ref} className="w-[200px] sm:w-[280px]"><Pig amount={seen ? 100 : 0} happy={seen} /></div>
+        </div>
+        <ul className="mt-10 border-t border-current">
+          {DOWNLOADS.map(system => <li key={system.id} className="border-b border-current"><DownloadRow system={system} /></li>)}
+        </ul>
+        <div className="grid gap-8 pt-10 text-lg lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+          <p className="max-w-[62ch]">
+            Δουλεύει χωρίς ίντερνετ και χωρίς λογαριασμό. Στο πρώτο άνοιγμα ο υπολογιστής θα σε προειδοποιήσει, γιατί η εφαρμογή δεν έχει ακόμα ψηφιακή υπογραφή.
+            Στο Mac, επίτρεψέ την από τις Ρυθμίσεις, στο «Απόρρητο και ασφάλεια».
+          </p>
+          {children}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const DownloadRow = ({ system: { name, detail, url } }: { system: System }) => {
+  const text = <><span className="display text-[clamp(30px,4.6vw,60px)] leading-none">{name}</span><span className="text-right text-base sm:text-xl">{url ? detail : 'Ετοιμάζεται'}</span></>
+  const row = 'flex min-h-[92px] items-center justify-between gap-5 py-5 sm:min-h-[124px]'
+  return url ? <a href={url} download className={`download-row ${row}`}>{text}<span className="download-arrow">{Icon.download}</span></a> : <div className={row}>{text}</div>
 }

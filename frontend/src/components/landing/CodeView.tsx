@@ -5,13 +5,13 @@ const color = (token: string) =>
   : /^\d/.test(token) ? 'text-num'
   : /^([Α-Ω_]{3,}|ΑΝ)$/.test(token) ? 'font-semibold text-kw' : ''
 
-export const Tokens = ({ text }: { text: string }) => (
+const Tokens = ({ text }: { text: string }) => (
   <>{text.split(TOKEN).map((token, i) => <span key={i} className={color(token)}>{token}</span>)}</>
 )
 
-/** Κώδικας μόνο για ανάγνωση, με την τρέχουσα γραμμή σημειωμένη. */
-export function CodeView({ code, line = 0, className = '' }: {
-  code: string; line?: number; className?: string
+/** Κώδικας μόνο για ανάγνωση, με την τρέχουσα γραμμή σημειωμένη ή μια λάθος γραμμή υπογραμμισμένη. */
+export function CodeView({ code, line = 0, wrong, className = '' }: {
+  code: string; line?: number; wrong?: number; className?: string
 }) {
   return (
     <ol className={`code-view relative overflow-x-auto py-4 font-mono ${className}`}>
@@ -20,7 +20,7 @@ export function CodeView({ code, line = 0, className = '' }: {
         <li key={i} aria-current={line === i + 1 ? 'step' : undefined} className="relative flex pr-4">
           <span aria-hidden="true" className="w-12 shrink-0 pr-4 text-right text-mute">{i + 1}</span>
           <span className="whitespace-pre">{text.slice(0, text.length - text.trimStart().length)}</span>
-          <span className="whitespace-pre"><Tokens text={text.trimStart()} /></span>
+          <span className={`whitespace-pre ${wrong === i + 1 ? 'squiggle' : ''}`}><Tokens text={text.trimStart()} /></span>
         </li>
       ))}
     </ol>
