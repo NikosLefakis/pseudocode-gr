@@ -201,7 +201,7 @@ npm run dev      # http://localhost:5173
 - `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή. Χωρίς προφίλ όλα δουλεύουν το ίδιο.
 - `src/programs.ts`: τα προγράμματα κάθε μαθητή· `src/files.ts`: κατέβασμα και άνοιγμα `.gls`· `src/backup.ts`: ολόκληρο προφίλ σε αρχείο.
 - `src/theme.ts`, `workspace.ts`, `runState.ts`, `explain.ts`, `shortcuts.ts`: λογική χωρίς React, με τεστ στο `tests/`.
-- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από τα `VITE_DOWNLOAD_MAC`, `VITE_DOWNLOAD_WINDOWS`
+- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από το `.env.production`, στα `VITE_DOWNLOAD_MAC`, `VITE_DOWNLOAD_WINDOWS`
   και `VITE_DOWNLOAD_LINUX`. Όποιο λείπει γράφει «Ετοιμάζεται».
 - `src/hooks.ts`: WebSocket, χρώματα και συντομεύσεις μέσα στο React.
 
