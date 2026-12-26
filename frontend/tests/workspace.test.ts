@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeFile, editFile, loadWorkspace, markSolved, openFile, resetFile, saveWorkspace } from '../src/workspace.ts'
+import { closeFile, editFile, FIRST_PROGRAM, loadWorkspace, parseWorkspace, markSolved, openFile, resetFile, saveWorkspace } from '../src/workspace.ts'
 import { INITIAL_APPEARANCE, loadAppearance, saveAppearance } from '../src/theme.ts'
 
 const useStorage = (storage: unknown) =>
@@ -27,14 +27,14 @@ test('opening another file does not touch the code of the first', () => {
 })
 
 test('closing the active file shows a neighbour, and the last one leaves the own file', () => {
-  const workspace = { codes: {}, open: ['a', 'b', 'c'], active: 'b', solved: [] }
+  const workspace = { ...parseWorkspace(null), open: ['a', 'b', 'c'], active: 'b' }
   assert.equal(closeFile(workspace, 'b').active, 'c')
   assert.equal(closeFile(workspace, 'a').active, 'b')
   assert.deepEqual(closeFile({ ...workspace, open: ['a'], active: 'a' }, 'a').open, ['own'])
 })
 
 test('reset forgets only the changes of that file', () => {
-  const workspace = { codes: { a: '1', b: '2' }, open: ['a'], active: 'a', solved: [] }
+  const workspace = { ...parseWorkspace(null), codes: { a: '1', b: '2' } }
   assert.deepEqual(resetFile(workspace, 'a').codes, { b: '2' })
 })
 
@@ -42,7 +42,7 @@ test('damaged or blocked storage falls back to the defaults', () => {
   const saved = useMemory()
   for (const broken of ['{', '[]', '5', '{"open":"x","codes":[1],"active":7}']) {
     saved.set('glossa-workspace', broken)
-    assert.deepEqual(loadWorkspace(), { codes: {}, open: ['own'], active: 'own', solved: [] })
+    assert.deepEqual(loadWorkspace(), { programs: [FIRST_PROGRAM], codes: {}, open: ['own'], active: 'own', solved: [] })
   }
   const blocked = () => { throw new Error('SecurityError') }
   useStorage({ getItem: blocked, setItem: blocked })

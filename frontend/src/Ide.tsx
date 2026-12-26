@@ -1,26 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { API } from './config'
 import { gradeSolution } from './grade'
-import { useAppearance, useMaxWidth, useRun, useShortcuts, type Library } from './hooks'
-import { OWN_FILE, type GlossaFile } from './library'
+import { download, readProgram, titleFromFile } from './files'
+import { useAppearance, useMaxWidth, useRun, useShortcuts, useWorkspace, type Library } from './hooks'
+import type { GlossaFile } from './library'
+import { addProgram, deleteProgram, MAX_TITLE, programFile, renameProgram, skeleton, suggestTitle, titlesOf } from './programs'
 import type { Profile } from './profiles'
 import { IDLE, isActive } from './runState'
-import { closeFile, editFile, loadWorkspace, markSolved, openFile, resetFile, saveWorkspace } from './workspace'
+import { closeFile, editFile, markSolved, openFile, resetFile } from './workspace'
 import { BottomPanel, type BottomTab, type Grading } from './components/BottomPanel'
 import { PhoneNav, RunButtons, StatusBar, InfoLinks, TopBar, ViewRail, type PhoneTab, type View } from './components/Chrome'
 import { CodeEditor, toggleLine, type Cursor, type Problem } from './components/CodeEditor'
+import { Dialog } from './components/Dialog'
 import { FilePath, FileTabs } from './components/FileTabs'
 import { FooterModal, type InfoPage } from './components/FooterModal'
+import { NameForm } from './components/NameForm'
 import { Palette, type PaletteItem } from './components/Palette'
 import { ColorsPane, Explorer, HelpPane, SearchPane, StepsPane } from './components/Panes'
 import { PhoneEditor } from './components/PhoneEditor'
 import { ProfileDialog } from './components/ProfileDialog'
+import { ProgramActions } from './components/ProgramActions'
 import { ResizeHandle } from './components/ResizeHandle'
 import { FileInfo, NextStep, Variables } from './components/SidePanel'
 
 const COMPACT_WIDTH = 1000   // κάτω από εδώ δεν χωρούν όλα τα πάνελ μαζί
 const PHONE_WIDTH   = 768
-const COPIED_MS     = 1800
+const NOTICE_MS     = 1800
 const NO_LINES: number[] = []
 
 const omit = <T,>(record: Record<string, T>, key: string) =>
@@ -29,23 +34,23 @@ const omit = <T,>(record: Record<string, T>, key: string) =>
 interface IdeProps {
   profile: Profile
   library: Library
+  onProfile: (profile: Profile) => void
   onLeave: () => void        // πίσω στην αρχική σελίδα
   onDelete: () => void
 }
 
-export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
+export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps) {
   const { appearance, setAppearance, colors, scheme } = useAppearance(profile.id)
   const compact = useMaxWidth(COMPACT_WIDTH)
   const phone   = useMaxWidth(PHONE_WIDTH)
 
   /* ── αρχεία ─────────────────────────────────────────────────────────── */
-  const [workspace, setWorkspace] = useState(() => loadWorkspace(profile.id))
-  const files  = useMemo(() => [OWN_FILE, ...library.files], [library.files])
-  const file   = files.find(f => f.id === workspace.active) ?? OWN_FILE
+  const { workspace, setWorkspace, saved } = useWorkspace(profile, onLeave)
+  const files  = useMemo(() => [...workspace.programs.map(programFile), ...library.files], [workspace.programs, library.files])
+  const file   = files.find(f => f.id === workspace.active) ?? files[0]
+  const program = workspace.programs.find(p => p.id === file.id)
   const codeOf = (f: GlossaFile) => workspace.codes[f.id] ?? f.starter
   const code   = codeOf(file)
-
-  useEffect(() => { saveWorkspace(workspace, profile.id) }, [workspace, profile.id])
 
   /* ── προβολή ────────────────────────────────────────────────────────── */
   const [view, setView]             = useState<View | null>('files')
@@ -57,7 +62,8 @@ export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
   const [infoPage, setInfoPage]     = useState<InfoPage | null>(null)
   const [cursor, setCursor]         = useState<Cursor>({ line: 1, column: 1 })
   const [reveal, setReveal]         = useState<{ line: number } | null>(null)
-  const [copied, setCopied]         = useState(false)
+  const [notice, setNotice]         = useState('')
+  const [naming, setNaming]         = useState<'new' | 'rename' | null>(null)
   const lastView = useRef<View>('files')
 
   const showView   = (next: View) => { lastView.current = next; setView(next); setPhoneTab('menu') }
@@ -135,10 +141,27 @@ export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
     setBreakpoints([])
     forgetResults()
   }
-  const copy = async () => {
-    await navigator.clipboard.writeText(code)
-    setCopied(true)
-    setTimeout(() => setCopied(false), COPIED_MS)
+  const flash = (text: string) => { setNotice(text); setTimeout(() => setNotice(''), NOTICE_MS) }
+  const copy = async () => { await navigator.clipboard.writeText(code); flash('Αντιγράφηκε') }
+
+  /* ── τα προγράμματα του μαθητή ──────────────────────────────────────── */
+  const add = (title: string, newCode: string) => {
+    setWorkspace(w => addProgram(w, title, newCode))
+    setPhoneTab('code')
+    setReveal(null)
+  }
+  const importFile = (bytes: ArrayBuffer, fileName: string) => add(suggestTitle(workspace, titleFromFile(fileName)), readProgram(bytes))
+  const remove = () => {
+    if (!window.confirm(`Να διαγραφεί το «${file.title}»; Δεν γίνεται επαναφορά.`)) return
+    if (runsHere) stopRun()
+    setWorkspace(w => deleteProgram(w, file.id))
+    setBreakpoints([])
+    forgetResults()
+  }
+  const submitName = (title: string) => {
+    if (naming === 'rename') setWorkspace(w => renameProgram(w, file.id, title))
+    else add(title, skeleton(title))
+    setNaming(null)
   }
 
   /* ── εντολές ────────────────────────────────────────────────────────── */
@@ -149,12 +172,15 @@ export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
     breakpoint: () => setBreakpoints(toggleLine(breakpoints, cursor.line)),
     palette: () => setPaletteOpen(isOpen => !isOpen),
     sidebar: () => setView(current => (current ? null : lastView.current)),
+    save: () => { if (saved) flash('Αποθηκεύτηκε') },   // όλα αποθηκεύονται ήδη· το πατούν από συνήθεια
   })
   const paletteItems: PaletteItem[] = [
     { name: 'Εκτέλεση ή συνέχεια', hint: 'F5', go: () => launch(false) },
     { name: 'Επόμενη εντολή', hint: 'F10', go: () => launch(true) },
     { name: 'Διακοπή', hint: 'Shift F5', go: stopRun },
     ...(file.exerciseId ? [{ name: 'Έλεγχος λύσης', hint: 'Εντολή', go: grade }] : []),
+    { name: 'Νέο πρόγραμμα', hint: 'Εντολή', go: () => setNaming('new') },
+    { name: 'Κατέβασμα προγράμματος', hint: 'Εντολή', go: () => download(file.fileName, code) },
     { name: 'Αναζήτηση στον κώδικα', hint: 'Εντολή', go: () => showView('search') },
     { name: 'Διάλεξε χρώματα', hint: 'Εντολή', go: () => showView('colors') },
     { name: 'Προφίλ και πρόοδος', hint: 'Εντολή', go: () => setProfileOpen(true) },
@@ -170,7 +196,7 @@ export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
   }
   const panes: Record<View, JSX.Element> = {
     files: <Explorer files={files} status={library.status} active={file.id} solved={workspace.solved}
-      withProblem={Object.keys(problems)} onOpen={open} onRetry={library.load} />,
+      withProblem={Object.keys(problems)} onOpen={open} onRetry={library.load} onNew={() => setNaming('new')} onImport={importFile} />,
     search: <SearchPane files={files} codeOf={codeOf} onOpen={open} />,
     steps: <StepsPane code={code} breakpoints={breakpoints} onGoTo={goTo} onRemove={line => setBreakpoints(toggleLine(breakpoints, line))} />,
     help: <HelpPane />,
@@ -178,10 +204,17 @@ export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
   }
   const tabs = <FileTabs files={workspace.open.flatMap(id => files.find(f => f.id === id) ?? [])} active={file.id}
     onOpen={open} onClose={id => setWorkspace(w => closeFile(w, id))} />
-  const path = <FilePath file={file} copied={copied} onCopy={copy} onReset={reset} />
+  const path = <FilePath file={file} notice={notice} saved={saved} onCopy={copy} onReset={reset} />
   const bottom = <BottomPanel tab={bottomTab} onTab={setBottomTab} file={file} run={shownRun} isEmpty={!code.trim()} problem={problems[file.id]}
     grading={gradingHere} onInput={sendInput} onClear={clear} onGrade={grade} onGoTo={line => { open(run.fileId || file.id, line) }} />
-  const info = <FileInfo file={file} grading={Boolean(gradingHere?.busy)} onGrade={grade} />
+  const info = (
+    <>
+      <FileInfo file={file} grading={Boolean(gradingHere?.busy)} onGrade={grade} onKeep={() => add(suggestTitle(workspace, file.title), code)} />
+      {program && <ProgramActions program={program} onRename={() => setNaming('rename')} onDelete={remove}
+        onCopy={() => add(suggestTitle(workspace, file.title), code)} onDownload={() => download(file.fileName, code)} />}
+      {!saved && <p role="alert" className="text-bad">Η συσκευή δεν έχει χώρο ή δεν επιτρέπει αποθήκευση. Κατέβασε τον κώδικά σου για να μη χαθεί.</p>}
+    </>
+  )
   const runButtons = <RunButtons run={run} onRun={() => launch(false)} onStep={() => launch(true)} onStop={stopRun} compact={compact} />
   const runCode = codeOf(files.find(f => f.id === run.fileId) ?? file)
 
@@ -193,7 +226,14 @@ export function Ide({ profile, library, onLeave, onDelete }: IdeProps) {
   const dialogs = (
     <>
       {profileOpen && <ProfileDialog profile={profile} files={files} solved={workspace.solved}
-        onClose={() => setProfileOpen(false)} onLeave={onLeave} onDelete={onDelete} />}
+        onClose={() => setProfileOpen(false)} onChange={onProfile} onLeave={onLeave} onDelete={onDelete} />}
+      {naming && (
+        <Dialog title={naming === 'new' ? 'Νέο πρόγραμμα' : 'Μετονομασία'} onClose={() => setNaming(null)}>
+          <NameForm label="Όνομα" action={naming === 'new' ? 'Δημιουργία' : 'Αλλαγή'} max={MAX_TITLE} focused
+            initial={naming === 'new' ? suggestTitle(workspace) : file.title} onSubmit={submitName}
+            taken={() => titlesOf(workspace, naming === 'rename' ? file.id : undefined)} />
+        </Dialog>
+      )}
       {paletteOpen && <Palette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
       {infoPage && <FooterModal which={infoPage} onClose={() => setInfoPage(null)} onSwitchTo={setInfoPage} />}
     </>

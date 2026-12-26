@@ -1,48 +1,57 @@
-import { useEffect, useRef } from 'react'
+import { useState } from 'react'
+import { backupName, exportProfile } from '../backup'
 import { STORAGE_PLACE } from '../config'
+import { download } from '../files'
 import { groupByCategory, type GlossaFile } from '../library'
-import { isGuest, type Profile } from '../profiles'
-import { Icon } from './icons'
-import { IconButton, PanelButton } from './ui'
+import { isGuest, loadProfiles, MAX_NAME, profileFromGuest, renameProfile, type Profile } from '../profiles'
+import { Dialog } from './Dialog'
+import { NameForm } from './NameForm'
+import { PanelButton } from './ui'
 
 interface ProfileDialogProps {
   profile: Profile
   files: GlossaFile[]
   solved: string[]
   onClose: () => void
+  onChange: (profile: Profile) => void   // νέο όνομα, ή νέο προφίλ από το «Χωρίς προφίλ»
   onLeave: () => void
   onDelete: () => void
 }
 
-export function ProfileDialog({ profile, files, solved, onClose, onLeave, onDelete }: ProfileDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { dialog.current?.showModal() }, [])
+export function ProfileDialog({ profile, files, solved, onClose, onChange, onLeave, onDelete }: ProfileDialogProps) {
+  const [renaming, setRenaming] = useState(false)
   const guest = isGuest(profile)
+  const programCount = files.filter(f => f.kind === 'own').length
+  const otherNames = () => loadProfiles().filter(p => p.id !== profile.id).map(p => p.name)
 
   const confirmDelete = () => {
-    if (window.confirm(`Να διαγραφεί το προφίλ «${profile.name}» μαζί με όλο τον κώδικά του; Δεν γίνεται επαναφορά.`)) onDelete()
+    if (window.confirm(`Να διαγραφεί το προφίλ «${profile.name}» μαζί με όλα τα προγράμματά του; Δεν γίνεται επαναφορά.`)) onDelete()
   }
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="profile-title"
-      onClick={e => { if (e.target === dialog.current) dialog.current.close() }}
-      className="w-[min(440px,calc(100%-24px))] rounded-md border border-mute bg-side p-0 text-ink backdrop:bg-black/50">
-      <div className="space-y-5 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="profile-title" className="min-w-0 break-words text-xl font-bold">{guest ? 'Χωρίς προφίλ' : profile.name}</h2>
-          <IconButton label="Κλείσιμο" onClick={() => dialog.current?.close()}>{Icon.close}</IconButton>
-        </div>
-        <Progress exercises={files.filter(f => f.kind === 'exercise')} solved={solved} />
-        <p className="text-mute">
-          {guest
-            ? 'Με προφίλ έχεις δικά σου αρχεία και χρώματα, χωριστά από όσους χρησιμοποιούν τον ίδιο υπολογιστή. Ο κώδικας που έγραψες εδώ μένει στο «Χωρίς προφίλ».'
-            : `Αποθηκεύεται μόνο σε αυτόν τον ${STORAGE_PLACE} και δεν έχει κωδικό.`}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <PanelButton onClick={onLeave}>{guest ? 'Φτιάξε προφίλ' : 'Αλλαγή προφίλ'}</PanelButton>
-          {!guest && <button type="button" onClick={confirmDelete} className="min-h-[40px] rounded-[5px] px-3 font-semibold text-bad hover:bg-hover">Διαγραφή προφίλ</button>}
-        </div>
+    <Dialog title={guest ? 'Χωρίς προφίλ' : profile.name} onClose={onClose}>
+      {guest && (
+        <NameForm label="Φτιάξε προφίλ" action="Φτιάξε" max={MAX_NAME} taken={otherNames} placeholder="Όνομα ή ψευδώνυμο"
+          help="Ό,τι έγραψες ως τώρα πηγαίνει στο προφίλ σου και φεύγει από εδώ."
+          onSubmit={name => onChange(profileFromGuest(name))} />
+      )}
+      {renaming && (
+        <NameForm label="Νέο όνομα" action="Αλλαγή" max={MAX_NAME} taken={otherNames} initial={profile.name} focused
+          onSubmit={name => { onChange(renameProfile(profile, name)); setRenaming(false) }} />
+      )}
+      <Progress exercises={files.filter(f => f.kind === 'exercise')} solved={solved} />
+      <p className="text-mute">
+        {programCount === 1 ? '1 πρόγραμμα. ' : `${programCount} προγράμματα. `}
+        {guest
+          ? 'Τα βλέπει όποιος μπει χωρίς προφίλ σε αυτή τη συσκευή.'
+          : `Μένουν μόνο σε αυτόν τον ${STORAGE_PLACE}, χωρίς κωδικό. Κράτα αντίγραφο για να μη χαθούν ή για να τα ανοίξεις αλλού.`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {!guest && !renaming && <PanelButton onClick={() => setRenaming(true)}>Μετονομασία</PanelButton>}
+        <PanelButton onClick={() => download(backupName(profile), exportProfile(profile))}>Κατέβασμα αντιγράφου</PanelButton>
+        <PanelButton onClick={onLeave}>{guest ? 'Έξοδος' : 'Αλλαγή προφίλ'}</PanelButton>
+        {!guest && <PanelButton className="!border-transparent text-bad" onClick={confirmDelete}>Διαγραφή προφίλ</PanelButton>}
       </div>
-    </dialog>
+    </Dialog>
   )
 }
 

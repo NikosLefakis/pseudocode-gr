@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createProfile, deleteProfile, GUEST, loadActiveProfile, loadProfiles, nameProblem, saveActiveProfile,
+  createProfile, deleteProfile, GUEST, loadActiveProfile, loadProfiles, MAX_NAME, profileFromGuest, renameProfile, saveActiveProfile,
 } from '../src/profiles.ts'
+import { exportProfile, importProfile } from '../src/backup.ts'
+import { freeName, nameProblem } from '../src/names.ts'
+import { addProgram } from '../src/programs.ts'
 import { editFile, loadWorkspace, markSolved, saveWorkspace } from '../src/workspace.ts'
 import { INITIAL_APPEARANCE, loadAppearance, saveAppearance } from '../src/theme.ts'
 import { DEMO_CODE, DEMO_END, demoAt } from '../src/demo.ts'
@@ -47,11 +50,65 @@ test('deleting a profile removes only its own data', () => {
 })
 
 test('names are checked', () => {
-  const profiles = [{ id: '1', name: 'Άννα' }]
-  assert.match(nameProblem('   ', profiles)!, /Γράψε/)
-  assert.match(nameProblem('ά'.repeat(31), profiles)!, /30/)
-  assert.match(nameProblem(' άννα ', profiles)!, /Υπάρχει/)
-  assert.equal(nameProblem('Άννα Μ.', profiles), null)
+  const taken = ['Άννα']
+  assert.match(nameProblem('   ', taken, MAX_NAME)!, /Γράψε/)
+  assert.match(nameProblem('ά'.repeat(31), taken, MAX_NAME)!, /30/)
+  assert.match(nameProblem(' άννα ', taken, MAX_NAME)!, /Υπάρχει/)
+  assert.equal(nameProblem('Άννα Μ.', taken, MAX_NAME), null)
+  assert.equal(freeName('Άννα', ['άννα', 'Άννα 2'], MAX_NAME), 'Άννα 3')
+  assert.equal(freeName('ά'.repeat(40), ['ά'.repeat(30)], MAX_NAME).length, 30)
+})
+
+test('renaming a profile keeps its work', () => {
+  const [anna, nikos] = [createProfile('Άννα'), createProfile('Νίκος')]
+  saveWorkspace(editFile(loadWorkspace(anna.id), 'own', 'α'), anna.id)
+  const renamed = renameProfile(anna, ' Άννα  Μ. ')
+  assert.deepEqual(loadProfiles(), [{ id: anna.id, name: 'Άννα Μ.' }, nikos])
+  assert.equal(loadWorkspace(renamed.id).codes.own, 'α')
+})
+
+test('work without a profile moves to a new profile, and stays if there is no room', () => {
+  saveWorkspace(addProgram(loadWorkspace(), 'Δικό μου', 'ΓΡΑΨΕ 1'))
+  saveAppearance({ ...INITIAL_APPEARANCE, base: 'light' })
+  const before = loadWorkspace()
+  const set = local.setItem
+  local.setItem = (k, v) => { if (k.startsWith('glossa-workspace:')) throw new Error('QuotaExceededError'); set(k, v) }
+  profileFromGuest('Άννα')
+  assert.deepEqual(loadWorkspace(), before)
+  local.setItem = set
+  const nikos = profileFromGuest('Νίκος')
+  assert.deepEqual(loadWorkspace(nikos.id), before)
+  assert.equal(loadAppearance(nikos.id).base, 'light')
+  assert.equal(local.has('glossa-workspace') || local.has('glossa-appearance'), false)
+})
+
+const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer
+
+test('a backup brings the whole profile back next to the existing ones', () => {
+  const anna = createProfile('Άννα')
+  saveWorkspace(markSolved(addProgram(loadWorkspace(anna.id), 'Μέσος όρος', 'ΓΡΑΨΕ 1'), 'exercise/a'), anna.id)
+  saveAppearance({ base: 'light', own: { edit: '#123456' }, fontSize: 18 }, anna.id)
+  const copy = importProfile(bytes(exportProfile(anna)))
+  assert.equal(copy.name, 'Άννα 2')
+  assert.notEqual(copy.id, anna.id)
+  assert.deepEqual(loadWorkspace(copy.id), loadWorkspace(anna.id))
+  assert.deepEqual(loadAppearance(copy.id), loadAppearance(anna.id))
+})
+
+test('a wrong backup changes nothing', () => {
+  const good = JSON.parse(exportProfile(createProfile('Άννα')))
+  for (const [text, reason] of [
+    ['{', /δεν είναι αντίγραφο/], ['[]', /δεν είναι αντίγραφο/], ['{"name":"x"}', /δεν είναι αντίγραφο/],
+    [JSON.stringify({ ...good, version: 2 }), /νεότερη/],
+  ] as const) assert.throws(() => importProfile(bytes(text)), reason)
+  const set = local.setItem
+  local.setItem = (k, v) => { if (k.includes(':')) throw new Error('QuotaExceededError'); set(k, v) }
+  assert.throws(() => importProfile(bytes(JSON.stringify(good))), /χώρος/)
+  assert.deepEqual(loadProfiles().map(p => p.name), ['Άννα'])
+  local.setItem = set
+  const odd = importProfile(bytes(JSON.stringify({ ...good, name: 5, workspace: { programs: [{ id: 'exercise/x', title: 'x' }], open: 7 }, appearance: 'x' })))
+  assert.equal(odd.name, 'Μαθητής')
+  assert.deepEqual(loadWorkspace(odd.id).programs.map(p => p.id), ['own'])
 })
 
 test('the active profile survives a reload but not its deletion', () => {

@@ -21,7 +21,7 @@ export default function App() {
 
   if (!profile) return IS_DESKTOP ? <Start onEnter={next => enter(next)} /> : <Landing library={library} onEnter={enter} />
   return (
-    <Ide key={profile.id} profile={profile} library={library} onLeave={() => enter(null)}
+    <Ide key={profile.id} profile={profile} library={library} onProfile={enter} onLeave={() => enter(null)}
       onDelete={() => { deleteProfile(profile); enter(null) }} />
   )
 }

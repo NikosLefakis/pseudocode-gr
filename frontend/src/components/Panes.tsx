@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { groupByCategory, OWN_FILE, plain, type GlossaFile, type LibraryStatus } from '../library'
+import { groupByCategory, plain, type GlossaFile, type LibraryStatus } from '../library'
 import {
   clampFontSize, faintColors, FONT_SIZES, INITIAL_APPEARANCE, PICKERS,
   type Appearance, type Colors, type PickedColor,
 } from '../theme'
 import { Icon } from './icons'
+import { OpenFile } from './OpenFile'
 import { IconButton, MOD, PanelButton, PaneTitle } from './ui'
 
 /* ── Αρχεία ─────────────────────────────────────────────────────────────── */
@@ -16,13 +17,21 @@ interface ExplorerProps {
   withProblem: string[]
   onOpen: (id: string) => void
   onRetry: () => void
+  onNew: () => void
+  onImport: (bytes: ArrayBuffer, fileName: string) => void
 }
 
-export function Explorer({ files, status, onRetry, ...rest }: ExplorerProps) {
+const HALF_BUTTON = 'min-h-[40px] rounded-[5px] border border-mute font-semibold hover:bg-hover'
+
+export function Explorer({ files, status, onRetry, onNew, onImport, ...rest }: ExplorerProps) {
   return (
     <>
-      <PaneTitle>Αρχεία</PaneTitle>
-      <FileButton file={OWN_FILE} indent="pl-4" {...rest} />
+      <PaneTitle>Τα προγράμματά μου</PaneTitle>
+      <div className="grid grid-cols-2 gap-2 px-4 pb-2">
+        <button type="button" onClick={onNew} className={HALF_BUTTON}>Νέο</button>
+        <OpenFile key={rest.active} onFile={onImport} className={HALF_BUTTON}>Από αρχείο</OpenFile>
+      </div>
+      {files.filter(f => f.kind === 'own').map(file => <FileButton key={file.id} file={file} indent="pl-4" {...rest} />)}
       {status === 'loading' && <p className="px-4 py-2 text-mute">Φόρτωση ασκήσεων…</p>}
       {status === 'error' && (
         <div className="space-y-2 px-4 py-2">
@@ -40,7 +49,7 @@ export function Explorer({ files, status, onRetry, ...rest }: ExplorerProps) {
   )
 }
 
-type FileListProps = Omit<ExplorerProps, 'files' | 'status' | 'onRetry'>
+type FileListProps = Pick<ExplorerProps, 'active' | 'solved' | 'withProblem' | 'onOpen'>
 
 const Section = ({ title, files, ...rest }: FileListProps & { title: string; files: GlossaFile[] }) => (
   <section className="pt-5">
@@ -69,7 +78,7 @@ function FileButton({ file, indent, active, solved, withProblem, onOpen }: FileL
   return (
     <button type="button" onClick={() => onOpen(file.id)} aria-current={isActive || undefined}
       className={`flex min-h-[34px] w-full items-center justify-between gap-2 py-1 pr-3 text-left leading-tight hover:bg-hover ${indent} ${isActive ? 'bg-hover' : ''}`}>
-      {file.title}
+      <span className="min-w-0 break-words">{file.title}</span>
       {withProblem.includes(file.id) ? <strong className="shrink-0 text-[13px] text-bad">1 λάθος</strong>
         : solved.includes(file.id) && <strong className="shrink-0 text-[13px] text-ok">Λύθηκε</strong>}
     </button>
@@ -140,7 +149,7 @@ export function StepsPane({ code, breakpoints, onGoTo, onRemove }: {
 /* ── Βοήθεια ────────────────────────────────────────────────────────────── */
 const KEYS = [
   ['F5', 'Εκτέλεση, συνέχεια'], [`${MOD}Enter`, 'Εκτέλεση'], ['F10', 'Επόμενη εντολή'], ['F9', 'Σημείο διακοπής'],
-  ['Shift F5', 'Διακοπή'], [`${MOD}K`, 'Βρες αρχείο ή εντολή'], [`${MOD}B`, 'Πλαϊνό πάνελ'],
+  ['Shift F5', 'Διακοπή'], [`${MOD}K`, 'Βρες αρχείο ή εντολή'], [`${MOD}S`, 'Αποθήκευση'], [`${MOD}B`, 'Πλαϊνό πάνελ'],
 ]
 const REFERENCE = [
   { title: 'Εντολές', items: ['x ← τιμή', 'ΔΙΑΒΑΣΕ x, y', "ΓΡΑΨΕ 'κείμενο', x"] },

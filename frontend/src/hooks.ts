@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { API, executeSocketUrl } from './config'
+import { isGuest, loadProfiles, PROFILES_KEY, type Profile } from './profiles'
 import { fetchLibrary, type GlossaFile, type LibraryStatus } from './library'
 import { IDLE, runReducer, type ServerEvent } from './runState'
 import { shortcutFor, type Shortcut } from './shortcuts'
 import { colorsFor, loadAppearance, saveAppearance, type Appearance } from './theme'
+import { adoptChanges, loadWorkspace, saveWorkspace, workspaceKey } from './workspace'
 
 export function useMaxWidth(width: number): boolean {
   const query = `(max-width: ${width - 1}px)`
@@ -47,6 +49,35 @@ export function useAppearance(profileId: string) {
   const [appearance, setAppearance] = useState(() => loadAppearance(profileId))
   useEffect(() => { saveAppearance(appearance, profileId) }, [appearance, profileId])
   return { appearance, setAppearance, ...useColors(appearance) }
+}
+
+/** Τα αρχεία του προφίλ. Κάθε αλλαγή αποθηκεύεται αμέσως· το saved λέει αν τα κατάφερε. */
+export function useWorkspace(profile: Profile, onProfileGone: () => void) {
+  const [workspace, setWorkspace] = useState(() => loadWorkspace(profile.id))
+  const [saved, setSaved] = useState(true)
+  const stored = useRef(workspace)            // ό,τι υπάρχει ήδη στην αποθήκευση
+  const latest = useRef({ workspace, onProfileGone })
+  latest.current = { workspace, onProfileGone }
+
+  useEffect(() => {
+    if (workspace === stored.current) return
+    stored.current = workspace
+    setSaved(saveWorkspace(workspace, profile.id))
+  }, [workspace, profile.id])
+
+  // Το ίδιο προφίλ ανοιχτό σε δύο καρτέλες: χωρίς αυτό, η μία θα έσβηνε τα προγράμματα της άλλης
+  useEffect(() => {
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === PROFILES_KEY && !isGuest(profile) && !loadProfiles().some(p => p.id === profile.id)) latest.current.onProfileGone()
+      if (key !== workspaceKey(profile.id)) return
+      stored.current = adoptChanges(latest.current.workspace, loadWorkspace(profile.id))
+      setWorkspace(stored.current)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [profile])
+
+  return { workspace, setWorkspace, saved }
 }
 
 export function useShortcuts(actions: Record<Shortcut, () => void>) {

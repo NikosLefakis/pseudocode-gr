@@ -1,6 +1,7 @@
-import { isRecord, profileKey, readStored, removeStored, writeStored } from './storage.ts'
-import { APPEARANCE_KEY } from './theme.ts'
-import { WORKSPACE_KEY } from './workspace.ts'
+import { cleanName } from './names.ts'
+import { isRecord, newId, profileKey, readStored, removeStored, writeStored } from './storage.ts'
+import { APPEARANCE_KEY, loadAppearance, saveAppearance } from './theme.ts'
+import { loadWorkspace, saveWorkspace, WORKSPACE_KEY } from './workspace.ts'
 
 /** Ένα παιδί σε αυτόν τον browser. Δεν είναι λογαριασμός: δεν έχει κωδικό και δεν φτάνει στον διακομιστή. */
 export interface Profile { id: string; name: string }
@@ -9,7 +10,7 @@ export const GUEST: Profile = { id: '', name: '' }
 export const isGuest = ({ id }: Profile) => id === GUEST.id
 
 export const MAX_NAME = 30
-const PROFILES_KEY = 'glossa-profiles'
+export const PROFILES_KEY = 'glossa-profiles'
 const SESSION_KEY  = 'glossa-active-profile'
 
 const isProfile = (value: unknown): value is Profile =>
@@ -20,29 +21,34 @@ export function loadProfiles(): Profile[] {
   return Array.isArray(saved) ? saved.filter(isProfile).map(({ id, name }) => ({ id, name })) : []
 }
 
-const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ')
-
-/** Γιατί δεν μπορεί να χρησιμοποιηθεί το όνομα, ή null αν μπορεί. */
-export function nameProblem(name: string, profiles: Profile[]): string | null {
-  const wanted = cleanName(name)
-  if (!wanted) return 'Γράψε ένα όνομα.'
-  if (wanted.length > MAX_NAME) return `Το όνομα χωράει έως ${MAX_NAME} χαρακτήρες.`
-  const taken = profiles.some(p => p.name.toLocaleLowerCase('el') === wanted.toLocaleLowerCase('el'))
-  return taken ? 'Υπάρχει ήδη προφίλ με αυτό το όνομα. Διάλεξε άλλο.' : null
-}
-
 export function createProfile(name: string): Profile {
   const profiles = loadProfiles()
-  let id = Date.now()
-  while (profiles.some(p => p.id === String(id))) id++
-  const profile = { id: String(id), name: cleanName(name) }
+  const profile = { id: newId(profiles.map(p => p.id)), name: cleanName(name) }
   writeStored(PROFILES_KEY, [...profiles, profile])
+  return profile
+}
+
+export function renameProfile(profile: Profile, name: string): Profile {
+  const renamed = { ...profile, name: cleanName(name) }
+  writeStored(PROFILES_KEY, loadProfiles().map(p => (p.id === profile.id ? renamed : p)))
+  return renamed
+}
+
+const removeData = (id: string) => {
+  for (const key of [WORKSPACE_KEY, APPEARANCE_KEY]) removeStored(profileKey(key, id))
+}
+
+/** Νέο προφίλ με ό,τι έγραψε κάποιος χωρίς προφίλ. Το «Χωρίς προφίλ» αδειάζει, μόνο αν όλα αντιγράφηκαν. */
+export function profileFromGuest(name: string): Profile {
+  const profile = createProfile(name)
+  const moved = saveWorkspace(loadWorkspace(GUEST.id), profile.id) && saveAppearance(loadAppearance(GUEST.id), profile.id)
+  if (moved) removeData(GUEST.id)
   return profile
 }
 
 export function deleteProfile({ id }: Profile): void {
   writeStored(PROFILES_KEY, loadProfiles().filter(p => p.id !== id))
-  for (const key of [WORKSPACE_KEY, APPEARANCE_KEY]) removeStored(profileKey(key, id))
+  removeData(id)
 }
 
 // Στο sessionStorage: μένει στην ανανέωση, αλλά όταν κλείσει η καρτέλα

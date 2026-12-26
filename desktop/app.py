@@ -46,6 +46,7 @@ def open_window():
 
 
 def main():
+    webview.settings["ALLOW_DOWNLOADS"] = True   # κατέβασμα προγραμμάτων και αντιγράφων προφίλ
     open_window()
     webview.start(gui="qt" if sys.platform == "linux" else None, private_mode=False, storage_path=storage_folder(),
                   localization=GREEK)

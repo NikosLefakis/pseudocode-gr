@@ -5,10 +5,12 @@ import { PanelButton } from './ui'
 
 const TYPES: Record<string, string> = { INT: 'ΑΚΕΡΑΙΑ', REAL: 'ΠΡΑΓΜΑΤΙΚΗ', CHAR: 'ΧΑΡΑΚΤΗΡΑΣ', BOOL: 'ΛΟΓΙΚΗ' }
 
-export function FileInfo({ file, grading, onGrade }: { file: GlossaFile; grading: boolean; onGrade: () => void }) {
+export function FileInfo({ file, grading, onGrade, onKeep }: {
+  file: GlossaFile; grading: boolean; onGrade: () => void; onKeep: () => void
+}) {
   return (
     <section className="space-y-2">
-      <h1 className="text-xl font-bold leading-tight">{file.title}</h1>
+      <h1 className="break-words text-xl font-bold leading-tight">{file.title}</h1>
       {file.difficulty && <p className="text-mute">{file.difficulty}</p>}
       <p className="select-text whitespace-pre-line">{file.text}</p>
       {file.inputs && file.inputs.length > 0 && (
@@ -19,6 +21,7 @@ export function FileInfo({ file, grading, onGrade }: { file: GlossaFile; grading
           {grading ? 'Έλεγχος…' : `Έλεγχος λύσης σε ${file.testCount} τεστ`}
         </PanelButton>
       )}
+      {file.kind !== 'own' && <PanelButton onClick={onKeep} className={`w-full ${file.kind === 'example' ? '!mt-4' : ''}`}>Κράτα το στα δικά μου</PanelButton>}
     </section>
   )
 }

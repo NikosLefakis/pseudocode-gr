@@ -1,26 +1,23 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState } from 'react'
+import { importProfile } from '../../backup'
 import { STORAGE_PLACE } from '../../config'
-import { createProfile, GUEST, loadProfiles, MAX_NAME, nameProblem, type Profile } from '../../profiles'
+import { createProfile, GUEST, loadProfiles, MAX_NAME, type Profile } from '../../profiles'
 import { loadWorkspace } from '../../workspace'
 import { Icon } from '../icons'
+import { NameForm } from '../NameForm'
+import { OpenFile } from '../OpenFile'
 
-/** Επιλογή υπάρχοντος προφίλ, νέο προφίλ ή είσοδος χωρίς προφίλ. */
+const LINK = 'min-h-[44px] font-semibold text-kw underline decoration-1 underline-offset-4 hover:decoration-2'
+
+/** Επιλογή υπάρχοντος προφίλ, νέο προφίλ, προφίλ από αντίγραφο ή είσοδος χωρίς προφίλ. */
 export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean) => void }) {
   const id = useId()
   const [profiles] = useState(loadProfiles)
-  const [name, setName]       = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const found = nameProblem(name, loadProfiles())
-    if (found) setProblem(found)
-    else onEnter(createProfile(name), true)
-  }
   return (
     <div className="space-y-4">
       {profiles.length > 0 && (
-        <section aria-labelledby={`${id}-who`}>
-          <h2 id={`${id}-who`} className="pb-2 font-bold">Διάλεξε το προφίλ σου</h2>
+        <section aria-labelledby={id}>
+          <h2 id={id} className="pb-2 font-bold">Διάλεξε το προφίλ σου</h2>
           <ul className="max-h-[159px] overflow-y-auto rounded-md border border-rule bg-side">
             {profiles.map(profile => (
               <li key={profile.id} className="border-b border-rule last:border-b-0">
@@ -35,22 +32,13 @@ export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean)
           </ul>
         </section>
       )}
-      <form onSubmit={submit} noValidate>
-        <label htmlFor={`${id}-name`} className="block pb-2 font-bold">{profiles.length ? 'Νέο προφίλ' : 'Πώς σε λένε;'}</label>
-        <div className="flex gap-2">
-          <input id={`${id}-name`} value={name} maxLength={MAX_NAME} autoComplete="off" placeholder="Όνομα ή ψευδώνυμο"
-            onChange={e => { setName(e.target.value); setProblem(null) }}
-            aria-invalid={Boolean(problem)} aria-describedby={`${id}-help`}
-            className="h-12 min-w-0 flex-1 rounded-[5px] border border-mute bg-term px-3 placeholder:text-mute" />
-          <button type="submit" className="cta min-h-[48px] shrink-0 px-5 sm:px-7">Ξεκίνα</button>
-        </div>
-        <p id={`${id}-help`} role={problem ? 'alert' : undefined} className={`pt-2 text-sm ${problem ? 'text-bad' : 'text-mute'}`}>
-          {problem ?? `Μένει μόνο σε αυτόν τον ${STORAGE_PLACE} και δεν έχει κωδικό: το ανοίγει όποιος χρησιμοποιεί τον ίδιο υπολογιστή.`}
-        </p>
-      </form>
-      <button type="button" onClick={() => onEnter(GUEST, false)} className="min-h-[44px] font-semibold text-kw underline decoration-1 underline-offset-4 hover:decoration-2">
-        Μπες χωρίς προφίλ
-      </button>
+      <NameForm label={profiles.length ? 'Νέο προφίλ' : 'Πώς σε λένε;'} action="Ξεκίνα" max={MAX_NAME} placeholder="Όνομα ή ψευδώνυμο"
+        taken={() => loadProfiles().map(p => p.name)} onSubmit={name => onEnter(createProfile(name), true)}
+        help={`Μένει μόνο σε αυτόν τον ${STORAGE_PLACE} και δεν έχει κωδικό: το ανοίγει όποιος χρησιμοποιεί τον ίδιο υπολογιστή.`} />
+      <div className="flex flex-wrap gap-x-6">
+        <button type="button" onClick={() => onEnter(GUEST, false)} className={LINK}>Μπες χωρίς προφίλ</button>
+        <OpenFile className={LINK} onFile={bytes => onEnter(importProfile(bytes), false)}>Άνοιξε αντίγραφο προφίλ</OpenFile>
+      </div>
     </div>
   )
 }

@@ -23,12 +23,6 @@ interface ApiExample {
   id: string; title: string; category: string; description: string; code: string; inputs: string[]
 }
 
-export const OWN_FILE: GlossaFile = {
-  id: 'own', kind: 'own', title: 'Ο κώδικάς μου', category: 'Δικά μου',
-  text: 'Γράψε εδώ ό,τι πρόγραμμα θέλεις. Αποθηκεύεται αυτόματα σε αυτή τη συσκευή.',
-  starter: '', fileName: 'κώδικας.gls',
-}
-
 const fileNameOf = (code: string) => `${code.match(/^\s*ΠΡΟΓΡΑΜΜΑ\s+([\p{L}\p{N}_]+)/u)?.[1] ?? 'πρόγραμμα'}.gls`
 
 const fromExercise = (e: ApiExercise): GlossaFile => ({

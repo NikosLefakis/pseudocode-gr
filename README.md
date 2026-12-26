@@ -196,7 +196,8 @@ npm run dev      # http://localhost:5173
 
 ### Δομή του frontend
 - `src/App.tsx`: αρχική σελίδα ή περιβάλλον εργασίας (`src/Ide.tsx`)· `src/components/`: η εμφάνιση.
-- `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή.
+- `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή. Χωρίς προφίλ όλα δουλεύουν το ίδιο.
+- `src/programs.ts`: τα προγράμματα κάθε μαθητή· `src/files.ts`: κατέβασμα και άνοιγμα `.gls`· `src/backup.ts`: ολόκληρο προφίλ σε αρχείο.
 - `src/theme.ts`, `workspace.ts`, `runState.ts`, `explain.ts`, `shortcuts.ts`: λογική χωρίς React, με τεστ στο `tests/`.
 - `src/hooks.ts`: WebSocket, χρώματα και συντομεύσεις μέσα στο React.
 

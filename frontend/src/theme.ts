@@ -136,8 +136,9 @@ export function monacoTheme(colors: Colors, scheme: BaseTheme): Monaco.editor.IS
 export const APPEARANCE_KEY = 'glossa-appearance'
 const HEX = /^#[0-9a-f]{6}$/i
 
-export function loadAppearance(profileId = ''): Appearance {
-  const saved = readStored(profileKey(APPEARANCE_KEY, profileId))
+export const loadAppearance = (profileId = '') => parseAppearance(readStored(profileKey(APPEARANCE_KEY, profileId)))
+
+export function parseAppearance(saved: unknown): Appearance {
   if (!isRecord(saved)) return INITIAL_APPEARANCE
   const own = isRecord(saved.own) ? saved.own : {}
   return {
