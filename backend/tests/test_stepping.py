@@ -128,7 +128,7 @@ def test_forgotten_pause_ends(monkeypatch):
     monkeypatch.setattr(interactive, "INPUT_TIMEOUT", 0.01)
     events = []
     InteractiveSession(program("x <- 1"), events.append, stepping=True).run()
-    assert "χρόνος" in events[-1]["error"]
+    assert "πολλή ώρα" in events[-1]["error"]
 
 
 @pytest.mark.parametrize("body", ["ΟΣΟ 1 = 1 ΕΠΑΝΑΛΑΒΕ\nx <- 1\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ"])

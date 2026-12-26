@@ -124,7 +124,7 @@ def test_full_server_answers_instead_of_hanging(url, monkeypatch):
         _, rejected = await run(url, "ΓΡΑΨΕ 1")
         other_outputs, _ = await run(url, "ΓΡΑΨΕ 1", additional_headers={"X-Real-IP": "10.0.0.9"})
         await waiting.close()
-        assert "απασχολημένος" in rejected["error"]
+        assert "πολλά προγράμματα" in rejected["error"]
         assert other_outputs == ["1"]
     asyncio.run(scenario())
 
@@ -140,7 +140,7 @@ def test_rate_limit(url, monkeypatch):
 def test_output_limit(url):
     outputs, done = asyncio.run(run(url, "ΟΣΟ 1=1 ΕΠΑΝΑΛΑΒΕ\nΓΡΑΨΕ '" + "α" * 999 + "'\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ"))
     assert len(outputs) == 50
-    assert "έξοδος" in done["error"]
+    assert "έγραψε πάρα πολλά" in done["error"]
 
 
 def test_oversized_code_is_rejected(url):

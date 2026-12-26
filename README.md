@@ -118,6 +118,8 @@
 (`backend/interpreter/checker.py`). Κάθε υποπρόγραμμα βλέπει μόνο τις δικές του μεταβλητές, και οι παράμετροι
 δηλώνονται στις `ΜΕΤΑΒΛΗΤΕΣ` του. Στην εκτέλεση, η χρήση μεταβλητής που δεν έχει πάρει τιμή είναι σφάλμα.
 
+Κάθε μήνυμα λάθους λέει τι δεν πάει καλά και τι να γράψει ο μαθητής, χωρίς να επαναλαμβάνει τη γραμμή του: τη δείχνει η εφαρμογή.
+
 ## Εφαρμογή για υπολογιστή (`desktop/`)
 
 Το ίδιο IDE σε δικό του παράθυρο ([pywebview](https://pywebview.flowrl.com)), για macOS, Windows και Linux.
@@ -199,6 +201,8 @@ npm run dev      # http://localhost:5173
 - `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή. Χωρίς προφίλ όλα δουλεύουν το ίδιο.
 - `src/programs.ts`: τα προγράμματα κάθε μαθητή· `src/files.ts`: κατέβασμα και άνοιγμα `.gls`· `src/backup.ts`: ολόκληρο προφίλ σε αρχείο.
 - `src/theme.ts`, `workspace.ts`, `runState.ts`, `explain.ts`, `shortcuts.ts`: λογική χωρίς React, με τεστ στο `tests/`.
+- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από τα `VITE_DOWNLOAD_MAC`, `VITE_DOWNLOAD_WINDOWS`
+  και `VITE_DOWNLOAD_LINUX`. Όποιο λείπει γράφει «Ετοιμάζεται».
 - `src/hooks.ts`: WebSocket, χρώματα και συντομεύσεις μέσα στο React.
 
 ## Tests

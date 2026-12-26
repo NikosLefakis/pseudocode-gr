@@ -39,20 +39,20 @@ def depth_function(base_case="ΑΝ n = 0 ΤΟΤΕ\nF <- 0\nΑΛΛΙΩΣ\nF <- 1 
     (program("s <- 'α'\n" + loop("s <- s + s"), decl="ΧΑΡΑΚΤΗΡΕΣ: s"), "χαρακτήρες"),
     (program("x <- 1", decl="ΑΚΕΡΑΙΕΣ: x, A[100000,100000]"),  "στοιχεία"),
     (program("x <- 1", decl="ΑΚΕΡΑΙΕΣ: x, A[100000" + ",1" * 5000 + "]"), "διαστάσεις"),
-    (program(loop("ΓΡΑΨΕ 'αααααααααα'")),                      "έξοδος"),
-    (program("ΓΡΑΨΕ (0-8)^0.5"),                               "μη ακέραια δύναμη"),
+    (program(loop("ΓΡΑΨΕ 'αααααααααα'")),                      "έγραψε πάρα πολλά"),
+    (program("ΓΡΑΨΕ (0-8)^0.5"),                               "μόνο σε ακέραια δύναμη"),
     (program("ΓΡΑΨΕ 0^(0-1)"),                                 "αρνητική δύναμη"),
     (program("ΓΡΑΨΕ 7 DIV 0.5"),                               "μόνο ακέραιους"),
     (program("ΓΡΑΨΕ 7 MOD 2.5"),                               "μόνο ακέραιους"),
-    (program("ΓΡΑΨΕ 7 DIV 0"),                                 "Διαίρεση με μηδέν"),
-    (program("ΚΑΛΕΣΕ P()", procedure()),                       "χρειάζονται 1, δόθηκαν 0"),
-    (program("ΚΑΛΕΣΕ P(1, 2)", procedure()),                   "χρειάζονται 1, δόθηκαν 2"),
-    (program("ΓΡΑΨΕ F(1, 2)", depth_function()),               "χρειάζονται 1, δόθηκαν 2"),
-    (program("x <- 1", procedure() + procedure().replace("P(", "p(")), "δύο φορές"),
-    (program("ΓΡΑΨΕ F(1)", depth_function("F <- F(n + 1)")),   "βαθιά αναδρομή"),
-    (program("ΓΡΑΨΕ " + "(" * 5000 + "1" + ")" * 5000),        "φωλιασμένα"),
-    (program("ΓΡΑΨΕ " + "-" * 40000 + "1"),                    "φωλιασμένα"),
-    (program("ΓΡΑΨΕ 1" + "+1" * 20000),                        "σύνθετη έκφραση"),
+    (program("ΓΡΑΨΕ 7 DIV 0"),                                 "Διαίρεση με το μηδέν"),
+    (program("ΚΑΛΕΣΕ P()", procedure()),                       "θέλει 1 τιμή στην παρένθεση, αλλά έχει 0"),
+    (program("ΚΑΛΕΣΕ P(1, 2)", procedure()),                   "θέλει 1 τιμή στην παρένθεση, αλλά έχει 2"),
+    (program("ΓΡΑΨΕ F(1, 2)", depth_function()),               "θέλει 1 τιμή στην παρένθεση, αλλά έχει 2"),
+    (program("x <- 1", procedure() + procedure().replace("P(", "p(")), "δύο υποπρογράμματα"),
+    (program("ΓΡΑΨΕ F(1)", depth_function("F <- F(n + 1)")),   "καλεί τον εαυτό του"),
+    (program("ΓΡΑΨΕ " + "(" * 5000 + "1" + ")" * 5000),        "πάρα πολλές παρενθέσεις"),
+    (program("ΓΡΑΨΕ " + "-" * 40000 + "1"),                    "πάρα πολλές παρενθέσεις"),
+    (program("ΓΡΑΨΕ 1" + "+1" * 20000),                        "πάρα πολύ μεγάλη"),
 ])
 def test_rejected_quickly_with_clear_message(source, message):
     started = time.perf_counter()
@@ -60,7 +60,7 @@ def test_rejected_quickly_with_clear_message(source, message):
     assert time.perf_counter() - started < MAX_SECONDS
     assert not result["success"]
     assert message in result["error"]
-    assert "Εσωτερικό" not in result["error"]
+    assert "Κάτι χάλασε" not in result["error"]
 
 
 @pytest.mark.parametrize("body, expected", [

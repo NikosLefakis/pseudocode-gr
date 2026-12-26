@@ -9,12 +9,18 @@ Usage:
     print(result["output"])
 """
 
+import logging
+
 from .lexer import Lexer, LexerError
 from .parser import Parser, ParseError
 from .checker import check
-from .interpreter import Interpreter, RuntimeError_, StepLimitExceeded, InputExhausted
+from .interpreter import TOO_MUCH_OUTPUT, Interpreter, RuntimeError_, StepLimitExceeded, InputExhausted
 from .ast_nodes import Program
 from typing import List
+
+logger = logging.getLogger("glossa")
+
+INTERNAL_ERROR = "Κάτι χάλασε στην εφαρμογή, όχι στο πρόγραμμά σου. Δοκίμασε ξανά ή στείλε μας τον κώδικα"
 
 
 def compile_glossa(source: str) -> Program:
@@ -45,7 +51,7 @@ def run_glossa(source: str, inputs: List[str] | None = None) -> dict:
         return {
             "success": False,
             "output": "",
-            "error": f"Λεξιλογικό σφάλμα (γραμμή {e.line}): {e.greek_message}",
+            "error": e.greek_message,
             "error_line": e.line,
         }
     except ParseError as e:
@@ -71,14 +77,14 @@ def run_glossa(source: str, inputs: List[str] | None = None) -> dict:
             "success": False,
             "output": "",
             "error": str(e),
-            "error_line": 0,
+            "error_line": e.line,
         }
     except StepLimitExceeded as e:
         return {
             "success": False,
             "output": "",
             "error": str(e),
-            "error_line": 0,
+            "error_line": e.line,
         }
     except RuntimeError_ as e:
         return {
@@ -87,10 +93,11 @@ def run_glossa(source: str, inputs: List[str] | None = None) -> dict:
             "error": e.greek_message,
             "error_line": e.line,
         }
-    except Exception as e:
+    except Exception:
+        logger.exception("interpreter bug")
         return {
             "success": False,
             "output": "",
-            "error": f"Εσωτερικό σφάλμα: {e}",
+            "error": INTERNAL_ERROR,
             "error_line": 0,
         }

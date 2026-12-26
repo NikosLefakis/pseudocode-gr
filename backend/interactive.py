@@ -8,12 +8,15 @@ breakpoint, or before every statement while stepping, until `resume()` is called
 """
 
 from __future__ import annotations
+import logging
 import queue
 import threading
 from typing import Callable, Iterable, Optional
 
-from interpreter import (Interpreter, LexerError, ParseError, RuntimeError_,
-                         StepLimitExceeded, compile_glossa)
+from interpreter import (INTERNAL_ERROR, TOO_MUCH_OUTPUT, Interpreter, LexerError, ParseError,
+                         RuntimeError_, StepLimitExceeded, compile_glossa)
+
+logger = logging.getLogger("glossa")
 
 INPUT_TIMEOUT = 300      # δευτερόλεπτα αναμονής για κάθε ΔΙΑΒΑΣΕ ή παύση
 MAX_OUTPUT    = 50_000   # χαρακτήρες εξόδου ανά εκτέλεση
@@ -63,13 +66,14 @@ class InteractiveSession:
         except SessionCancelled:
             return
         except LexerError as e:
-            event = done_event(f"Λεξιλογικό σφάλμα (γραμμή {e.line}): {e.greek_message}", e.line)
+            event = done_event(e.greek_message, e.line)
         except (ParseError, RuntimeError_) as e:
             event = done_event(e.greek_message, e.line)
         except StepLimitExceeded as e:
-            event = done_event(str(e))
-        except Exception as e:
-            event = done_event(f"Εσωτερικό σφάλμα: {e}")
+            event = done_event(str(e), e.line)
+        except Exception:
+            logger.exception("interpreter bug")
+            event = done_event(INTERNAL_ERROR)
         self._emit({**event, **self._state()})
 
     def _state(self) -> dict:
@@ -80,7 +84,7 @@ class InteractiveSession:
         try:
             value = self._inputs.get(timeout=INPUT_TIMEOUT)
         except queue.Empty:
-            raise RuntimeError_("Έληξε ο χρόνος αναμονής για είσοδο.", line)
+            raise RuntimeError_("Το πρόγραμμα περίμενε πολλή ώρα μια τιμή και σταμάτησε. Πάτα ξανά Εκτέλεση", line)
         if value is None:
             raise SessionCancelled
         return value
@@ -94,7 +98,7 @@ class InteractiveSession:
         try:
             command = self._commands.get(timeout=INPUT_TIMEOUT)
         except queue.Empty:
-            raise RuntimeError_("Έληξε ο χρόνος αναμονής σε παύση.", line)
+            raise RuntimeError_("Το πρόγραμμα έμεινε πολλή ώρα σε παύση και σταμάτησε. Πάτα ξανά Εκτέλεση", line)
         if command is None:
             raise SessionCancelled
         self._stepping, self._breakpoints = command
@@ -104,5 +108,5 @@ class InteractiveSession:
             raise SessionCancelled
         self._out_chars += len(text)
         if self._out_chars > MAX_OUTPUT:
-            raise StepLimitExceeded(f"Η έξοδος ξεπέρασε τους {MAX_OUTPUT} χαρακτήρες.")
+            raise StepLimitExceeded(TOO_MUCH_OUTPUT)
         self._emit({"type": "output", "text": text})

@@ -134,13 +134,13 @@ export function useRun() {
     ws.onclose = () => {
       if (socket.current !== ws) return
       if (opened) {
-        dispatch({ type: 'unreachable', note: 'Χάθηκε η σύνδεση με τον διακομιστή. Ξανατρέξε το πρόγραμμα.' })
+        dispatch({ type: 'unreachable', note: 'Χάθηκε η σύνδεση και το πρόγραμμα σταμάτησε. Πάτα ξανά «Εκτέλεση».' })
       } else if (retries < MAX_RETRIES) {
         const waited = (retries + 1) * RETRY_SECONDS
         dispatch({ type: 'waking', note: `Ο διακομιστής ξεκινά, περίμενε λίγο (${waited}/${MAX_RETRIES * RETRY_SECONDS} δευτ.)` })
         retry.current = setTimeout(() => connect(code, options, retries + 1), RETRY_SECONDS * 1000)
       } else {
-        dispatch({ type: 'unreachable', note: 'Ο διακομιστής δεν απάντησε. Δοκίμασε ξανά σε λίγο.' })
+        dispatch({ type: 'unreachable', note: 'Δεν υπάρχει σύνδεση. Το λάθος δεν είναι στον κώδικά σου. Δοκίμασε ξανά σε λίγο.' })
       }
     }
   }

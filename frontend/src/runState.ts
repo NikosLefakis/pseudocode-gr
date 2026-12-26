@@ -72,7 +72,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
       return {
         ...state, status: action.success ? 'done' : 'failed', line: 0, check: null,
         ...snapshot(state, action.scope, action.variables),
-        error: action.success ? null : { message: action.error ?? 'Άγνωστο σφάλμα.', line: action.error_line ?? 0 },
+        error: action.success ? null : { message: action.error ?? 'Κάτι πήγε στραβά. Δοκίμασε ξανά.', line: action.error_line ?? 0 },
       }
     case 'stopped':
       return { ...state, status: 'idle', line: 0, check: null, lines: append(state.lines, 'info', 'Η εκτέλεση διακόπηκε.') }

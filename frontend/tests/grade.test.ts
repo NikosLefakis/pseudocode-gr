@@ -23,17 +23,17 @@ test('rate limiting rejects with the message of the server', async () => {
 
 test('validation errors, whose detail is a list, reject with a generic message', async () => {
   respondWith(422, JSON.stringify({ detail: [{ msg: 'too long' }] }))
-  await assert.rejects(grade(), /Ο έλεγχος απέτυχε/)
+  await assert.rejects(grade(), /Ο έλεγχος δεν ολοκληρώθηκε/)
 })
 
 test('non-JSON and malformed answers reject instead of reaching the UI', async () => {
   respondWith(502, '<html>Bad gateway</html>')
-  await assert.rejects(grade(), /Ο έλεγχος απέτυχε/)
+  await assert.rejects(grade(), /Ο έλεγχος δεν ολοκληρώθηκε/)
   respondWith(200, '{}')
-  await assert.rejects(grade(), /Ο έλεγχος απέτυχε/)
+  await assert.rejects(grade(), /Ο έλεγχος δεν ολοκληρώθηκε/)
 })
 
 test('network failure rejects with a connection message', async () => {
   globalThis.fetch = async () => { throw new TypeError('fetch failed') }
-  await assert.rejects(grade(), /Αδυναμία σύνδεσης/)
+  await assert.rejects(grade(), /Δεν υπάρχει σύνδεση/)
 })

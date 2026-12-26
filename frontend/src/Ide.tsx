@@ -124,7 +124,7 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
       setGrading({ fileId, busy: false, result })
       if (result.passed === result.total) setWorkspace(w => markSolved(w, fileId))
     } catch (e) {
-      setGrading({ fileId, busy: false, error: e instanceof Error ? e.message : 'Ο έλεγχος απέτυχε.' })
+      setGrading({ fileId, busy: false, error: e instanceof Error ? e.message : 'Ο έλεγχος δεν ολοκληρώθηκε.' })
     }
   }
 

@@ -122,7 +122,7 @@ function Tests({ file, grading, onGrade }: BottomPanelProps) {
       {result && (
         <div role="table" aria-label="Αποτελέσματα τεστ">
           <div role="row" className={`${COLUMNS} font-semibold`}>
-            {['Τεστ', 'Αναμένεται', 'Έδωσε', 'Αποτέλεσμα'].map(name => <span key={name} role="columnheader">{name}</span>)}
+            {['Τεστ', 'Πρέπει να βγει', 'Βγήκε', 'Αποτέλεσμα'].map(name => <span key={name} role="columnheader">{name}</span>)}
           </div>
           {result.results.map(test => (
             <div key={test.index} role="row" className={COLUMNS}>

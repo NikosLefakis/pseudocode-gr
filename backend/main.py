@@ -66,7 +66,7 @@ def _check_rate(ip: str, max_reqs: Optional[int] = None):
     reqs = [t for t in _rate[ip] if now - t < RATE_WINDOW]
     if len(reqs) >= (max_reqs or RATE_MAX_REQS):
         raise HTTPException(status_code=429,
-                            detail=f"Πολλές αιτήσεις. Περίμενε {RATE_WINDOW} δευτερόλεπτα.")
+                            detail=f"Πάτησες πολλές φορές σε λίγη ώρα. Περίμενε {RATE_WINDOW} δευτερόλεπτα.")
     reqs.append(now)
     _rate[ip] = reqs
 
@@ -156,6 +156,12 @@ class GradeResponse(BaseModel):
     total: int
     results: List[TestResult]
 
+def explain(result: dict) -> str:
+    """Το λάθος μαζί με τη γραμμή του, για τον πίνακα των τεστ που δεν έχει δική της στήλη."""
+    line = result["error_line"]
+    return f"Γραμμή {line}: {result['error']}" if line else result["error"]
+
+
 @app.post("/api/grade", response_model=GradeResponse)
 async def grade(req: GradeRequest, request: Request):
     """Run code against exercise test cases and return pass/fail per test."""
@@ -165,7 +171,7 @@ async def grade(req: GradeRequest, request: Request):
     # Find the exercise
     exercise = next((e for e in EXERCISES if e["id"] == req.exercise_id), None)
     if not exercise:
-        raise HTTPException(status_code=404, detail="Άσκηση δεν βρέθηκε.")
+        raise HTTPException(status_code=404, detail="Αυτή η άσκηση δεν υπάρχει.")
 
     results = []
     passed = 0
@@ -187,7 +193,7 @@ async def grade(req: GradeRequest, request: Request):
         results.append(TestResult(
             index=i,
             passed=ok,
-            output=got if result["success"] else result.get("error", ""),
+            output=got if result["success"] else explain(result),
             expected=expected,
         ))
 
@@ -222,7 +228,7 @@ async def contact(req: ContactRequest):
             f.write(_json.dumps(entry, ensure_ascii=False) + "\n")
     except Exception as e:
         logger.error("contact write error: %s", e)
-        raise HTTPException(status_code=500, detail="Σφάλμα αποθήκευσης.")
+        raise HTTPException(status_code=500, detail="Το μήνυμα δεν στάλθηκε. Δοκίμασε ξανά.")
     logger.info("contact from=%s email=%s", req.name, req.email)
     return {"ok": True}
 
@@ -240,12 +246,12 @@ _active_sessions: dict[str, int] = defaultdict(int)
 def _session_rejection(ip: str, code: object) -> Optional[str]:
     """Greek reason why this run must not start, or None if it may."""
     if not isinstance(code, str):
-        return "Μη έγκυρο αίτημα."
+        return "Ο κώδικας δεν έφτασε σωστά. Δοκίμασε ξανά."
     if len(code) > MAX_CODE_LENGTH:
-        return f"Ο κώδικας ξεπερνά τους {MAX_CODE_LENGTH} χαρακτήρες."
+        return f"Ο κώδικας είναι πολύ μεγάλος (το όριο είναι {MAX_CODE_LENGTH} χαρακτήρες)."
     if (sum(_active_sessions.values()) >= MAX_SESSIONS
             or _active_sessions.get(ip, 0) >= MAX_SESSIONS_PER_IP):
-        return "Ο διακομιστής είναι απασχολημένος. Δοκίμασε ξανά σε λίγο."
+        return "Τρέχουν πολλά προγράμματα αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
     try:
         _check_rate(f"ws:{ip}", WS_RATE_MAX_REQS)
     except HTTPException as e:

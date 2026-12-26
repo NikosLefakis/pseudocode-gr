@@ -12,8 +12,13 @@ from typing import Dict, List, Optional
 
 from .ast_nodes import *
 from .parser import ParseError
+from .words import same_look, twin_hint
 
 TYPE_NAMES = {'INT': 'ΑΚΕΡΑΙΑ', 'REAL': 'ΠΡΑΓΜΑΤΙΚΗ', 'CHAR': 'ΧΑΡΑΚΤΗΡΑΣ', 'BOOL': 'ΛΟΓΙΚΗ'}
+# Για τα μηνύματα: «της δίνεις κείμενο» λέει περισσότερα από «τύπος ΧΑΡΑΚΤΗΡΑΣ»
+VALUE_NAMES = {'INT': 'ακέραιο αριθμό', 'REAL': 'πραγματικό αριθμό', 'CHAR': 'κείμενο', 'BOOL': 'λογική τιμή (ΑΛΗΘΗΣ ή ΨΕΥΔΗΣ)'}
+ELEMENT_NAMES = {'INT': 'ακέραιους', 'REAL': 'πραγματικούς αριθμούς', 'CHAR': 'κείμενα', 'BOOL': 'λογικές τιμές'}
+COMPARISONS = ('=', '<>', '<', '>', '<=', '>=')
 NUMERIC    = ('INT', 'REAL')
 ANY        = tuple(TYPE_NAMES)
 
@@ -37,6 +42,9 @@ BUILTIN_SIGNATURES = {
 }
 
 
+ONLY_EQUALITY = "Το ΑΛΗΘΗΣ και το ΨΕΥΔΗΣ συγκρίνονται μόνο με = ή <>"
+
+
 class SemanticError(ParseError):
     """Well-formed code that breaks a rule of the language."""
 
@@ -46,6 +54,7 @@ class Symbol:
     type: str
     dims: int = 0            # 0 = απλή μεταβλητή
     constant: bool = False
+    name: str = ''           # όπως το έγραψε ο μαθητής
 
 
 Scope = Dict[str, Symbol]
@@ -53,6 +62,10 @@ Scope = Dict[str, Symbol]
 
 def _error(message: str, node: Node) -> SemanticError:
     return SemanticError(message, node.line, node.col)
+
+
+def _count(number: int, one: str, many: str) -> str:
+    return f"{number} {one if number == 1 else many}"
 
 
 def _type_of_value(value) -> str:
@@ -74,7 +87,7 @@ def check(program: Program):
     try:
         Checker(program).run()
     except RecursionError:
-        raise _error("Υπερβολικά σύνθετη έκφραση", program)
+        raise _error("Μια πράξη είναι πάρα πολύ μεγάλη. Σπάσε τη σε μικρότερες", program)
 
 
 class Checker:
@@ -86,6 +99,7 @@ class Checker:
         self._scope: Scope = {}
         self._return_type: Optional[str] = None   # μόνο μέσα σε συνάρτηση
         self._in_subprogram = False
+        self._counters: Dict[str, int] = {}       # μετρητής κάθε ανοιχτής ΓΙΑ → γραμμή της
 
     def run(self):
         main_scope = self._declare(self._program)
@@ -108,7 +122,8 @@ class Checker:
 
         def add(name: str, symbol: Symbol, node: Node):
             if name.upper() in scope:
-                raise _error(f"Το όνομα '{name}' δηλώνεται δύο φορές", node)
+                raise _error(f"Το όνομα '{name}' έχει δηλωθεί ήδη. Σβήσε τη μία δήλωση ή άλλαξε όνομα", node)
+            symbol.name = name
             scope[name.upper()] = symbol
 
         for c in unit.constants:
@@ -122,19 +137,19 @@ class Checker:
 
     def _declare_subprogram(self, sub: Node) -> Scope:
         if sub.name.upper() in BUILTIN_SIGNATURES:
-            raise _error(f"Το '{sub.name}' είναι όνομα ενσωματωμένης συνάρτησης", sub)
+            raise _error(f"Η ΓΛΩΣΣΑ έχει ήδη συνάρτηση '{sub.name}'. Διάλεξε άλλο όνομα", sub)
         scope = self._declare(sub)
         for param in sub.params:
             symbol = scope.get(param.name.upper())
             if symbol is None:
                 raise _error(f"Η παράμετρος '{param.name}' του '{sub.name}' "
-                             "δεν έχει δηλωθεί στις ΜΕΤΑΒΛΗΤΕΣ του υποπρογράμματος", param)
+                             "δεν έχει δηλωθεί. Γράψε τη στις ΜΕΤΑΒΛΗΤΕΣ του υποπρογράμματος", param)
             if symbol.constant:
-                raise _error(f"Η παράμετρος '{param.name}' δεν μπορεί να είναι σταθερά", param)
+                raise _error(f"Η παράμετρος '{param.name}' είναι γραμμένη στις ΣΤΑΘΕΡΕΣ. Γράψε τη στις ΜΕΤΑΒΛΗΤΕΣ", param)
         if isinstance(sub, FunctionDef):
             if sub.name.upper() in scope:
-                raise _error(f"Το όνομα της συνάρτησης '{sub.name}' δηλώνεται και ως μεταβλητή", sub)
-            scope[sub.name.upper()] = Symbol(sub.ret_type)
+                raise _error(f"Το '{sub.name}' είναι το όνομα της συνάρτησης. Σβήσε το από τις ΜΕΤΑΒΛΗΤΕΣ της", sub)
+            scope[sub.name.upper()] = Symbol(sub.ret_type, name=sub.name)
         return scope
 
     # ── Statements ────────────────────────────────────────────────────────
@@ -189,11 +204,11 @@ class Checker:
             bounds = [b for pair in case.ranges for b in pair]
             for value in [*case.values, *bounds, *(v for _, v in case.comparisons)]:
                 if not _comparable(subject, self._type(value)):
-                    raise _error(f"Η ΠΕΡΙΠΤΩΣΗ είναι τύπου {TYPE_NAMES[self._type(value)]}, αλλά "
-                                 f"η έκφραση στο ΕΠΙΛΕΞΕ είναι {TYPE_NAMES[subject]}", case)
+                    raise _error(f"Το ΕΠΙΛΕΞΕ ελέγχει {VALUE_NAMES[subject]}, "
+                                 f"αλλά η ΠΕΡΙΠΤΩΣΗ έχει {VALUE_NAMES[self._type(value)]}", case)
             ordered = bounds or any(op not in ('=', '<>') for op, _ in case.comparisons)
             if subject == 'BOOL' and ordered:
-                raise _error("Οι λογικές τιμές συγκρίνονται μόνο με = και <>", case)
+                raise _error(ONLY_EQUALITY, case)
             self._block(case.body)
         self._block(node.else_body)
 
@@ -206,46 +221,53 @@ class Checker:
                 continue
             found = self._type(bound)
             if found not in NUMERIC:
-                raise _error("Τα όρια και το βήμα της ΓΙΑ πρέπει να είναι αριθμοί", node)
+                raise _error(f"Στην εντολή ΓΙΑ χρειάζονται αριθμοί, όχι {VALUE_NAMES[found]}", node)
             if bound is not node.end:
                 self._require_fits(found, target, counter)
         if target not in NUMERIC:
-            raise _error(f"Η μεταβλητή '{node.var}' της ΓΙΑ πρέπει να είναι αριθμητική", node)
+            raise _error(f"Η '{node.var}' μετρά στην εντολή ΓΙΑ, άρα πρέπει να είναι ΑΚΕΡΑΙΑ ή ΠΡΑΓΜΑΤΙΚΗ", node)
+        upper = node.var.upper()
+        if upper in self._counters:
+            raise _error(f"Η '{node.var}' μετρά ήδη στην εντολή ΓΙΑ της γραμμής {self._counters[upper]}. "
+                         "Βάλε εδώ άλλη μεταβλητή", node)
+        self._counters[upper] = node.line
         self._block(node.body)
+        del self._counters[upper]
 
     def _return(self, node: ReturnStmt):
         if not self._in_subprogram:
-            raise _error("Το ΕΠΙΣΤΡΕΦΕ επιτρέπεται μόνο μέσα σε υποπρόγραμμα", node)
+            raise _error("Το ΕΠΙΣΤΡΕΦΕ γράφεται μόνο μέσα σε συνάρτηση ή διαδικασία", node)
         if node.value is None:
             return
         found = self._type(node.value)
         if self._return_type and not _fits(found, self._return_type):
-            raise _error(f"Η συνάρτηση επιστρέφει {TYPE_NAMES[self._return_type]}, "
-                         f"όχι {TYPE_NAMES[found]}", node)
+            raise _error(f"Η συνάρτηση είναι {TYPE_NAMES[self._return_type]}, "
+                         f"αλλά επιστρέφει {VALUE_NAMES[found]}", node)
 
     # ── Rules ─────────────────────────────────────────────────────────────
     def _symbol(self, node: Node) -> Symbol:
         symbol = self._scope.get(node.name.upper())
         if symbol is None:
-            raise _error(f"Μη δηλωμένη μεταβλητή: '{node.name}'", node)
+            twin = next((s.name for s in self._scope.values() if same_look(s.name, node.name)), None)
+            hint = twin_hint(node.name, twin) if twin else "Γράψε τη στις ΜΕΤΑΒΛΗΤΕΣ"
+            raise _error(f"Η μεταβλητή '{node.name}' δεν έχει δηλωθεί. {hint}", node)
         return symbol
 
     def _require_assignable(self, target: Node):
         if self._symbol(target).constant:
-            raise _error(f"Η σταθερά '{target.name}' δεν μπορεί να αλλάξει τιμή", target)
+            raise _error(f"Η '{target.name}' είναι σταθερά και δεν αλλάζει τιμή", target)
 
     @staticmethod
     def _require_fits(found: str, wanted: str, target: Node):
         if _fits(found, wanted):
             return
-        hint = " Χρησιμοποίησε DIV ή Α_Μ." if (found, wanted) == ('REAL', 'INT') else ""
-        raise _error(f"Η μεταβλητή '{target.name}' είναι {TYPE_NAMES[wanted]} και δεν δέχεται "
-                     f"τιμή τύπου {TYPE_NAMES[found]}.{hint}", target)
+        hint = ". Δήλωσέ τη ΠΡΑΓΜΑΤΙΚΗ, ή χρησιμοποίησε DIV ή Α_Μ" if (found, wanted) == ('REAL', 'INT') else ""
+        raise _error(f"Η '{target.name}' είναι {TYPE_NAMES[wanted]}, αλλά της δίνεις {VALUE_NAMES[found]}{hint}", target)
 
     def _condition(self, node: Node):
         found = self._type(node)
         if found != 'BOOL':
-            raise _error(f"Η συνθήκη πρέπει να είναι λογική έκφραση, όχι {TYPE_NAMES[found]}", node)
+            raise _error(f"Εδώ χρειάζεται συνθήκη, π.χ. χ > 0, όχι {VALUE_NAMES[found]}", node)
 
     # ── Expressions ───────────────────────────────────────────────────────
     def _type(self, node: Node) -> str:
@@ -255,7 +277,8 @@ class Checker:
         if isinstance(node, VarRef):
             symbol = self._symbol(node)
             if symbol.dims:
-                raise _error(f"Ο πίνακας '{node.name}' χρειάζεται δείκτες, π.χ. {node.name}[1]", node)
+                example = f"{node.name}[{','.join('1' * symbol.dims)}]"
+                raise _error(f"Ο '{node.name}' είναι πίνακας. Γράψε ποιο στοιχείο θέλεις, π.χ. {example}", node)
             return symbol.type
 
         if isinstance(node, ArrayRef):
@@ -264,9 +287,9 @@ class Checker:
         if isinstance(node, UnaryOp):
             found = self._type(node.operand)
             if node.op == 'ΟΧΙ' and found != 'BOOL':
-                raise _error(f"Ο τελεστής ΟΧΙ δέχεται λογικές τιμές, όχι {TYPE_NAMES[found]}", node)
+                raise _error(f"Μετά το ΟΧΙ χρειάζεται συνθήκη, όχι {VALUE_NAMES[found]}", node)
             if node.op == '-' and found not in NUMERIC:
-                raise _error(f"Ο τελεστής - δέχεται αριθμούς, όχι {TYPE_NAMES[found]}", node)
+                raise _error(f"Το - θέλει αριθμό, όχι {VALUE_NAMES[found]}", node)
             return found
 
         if isinstance(node, BinOp):
@@ -277,35 +300,38 @@ class Checker:
     def _array_element(self, node: ArrayRef) -> str:
         symbol = self._symbol(node)
         if not symbol.dims:
-            raise _error(f"Η μεταβλητή '{node.name}' δεν είναι πίνακας", node)
+            raise _error(f"Η '{node.name}' δεν είναι πίνακας, άρα δεν παίρνει [ ]", node)
         if len(node.indices) != symbol.dims:
-            raise _error(f"Ο πίνακας '{node.name}' έχει {symbol.dims} διαστάσεις, "
-                         f"αλλά δόθηκαν {len(node.indices)} δείκτες", node)
+            raise _error(f"Ο πίνακας '{node.name}' θέλει {_count(symbol.dims, 'αριθμό', 'αριθμούς')} στις αγκύλες, "
+                         f"αλλά έχει {len(node.indices)}", node)
         for index in node.indices:
             if self._type(index) != 'INT':
-                raise _error(f"Οι δείκτες του πίνακα '{node.name}' πρέπει να είναι ακέραιοι", node)
+                raise _error(f"Μέσα στις αγκύλες του πίνακα '{node.name}' χρειάζεται ακέραιος αριθμός", node)
         return symbol.type
 
     @staticmethod
     def _operator(op: str, left: str, right: str, node: Node) -> str:
         if op in ('ΚΑΙ', 'Η'):
+            shown = 'Ή' if op == 'Η' else op
             if left != 'BOOL' or right != 'BOOL':
-                raise _error(f"Ο τελεστής {op} δέχεται μόνο λογικές τιμές", node)
+                raise _error(f"Το {shown} ενώνει δύο συνθήκες, π.χ. χ > 0 {shown} χ < 10", node)
             return 'BOOL'
-        if op in ('=', '<>', '<', '>', '<=', '>='):
+        if op in COMPARISONS:
             if not _comparable(left, right):
-                raise _error(f"Δεν συγκρίνεται {TYPE_NAMES[left]} με {TYPE_NAMES[right]}", node)
+                if isinstance(node.left, BinOp) and node.left.op in COMPARISONS:   # 1 < χ < 10
+                    raise _error("Οι δύο συγκρίσεις γράφονται χωριστά, π.χ. χ > 1 ΚΑΙ χ < 10", node)
+                raise _error(f"Δεν γίνεται να συγκρίνεις {VALUE_NAMES[left]} με {VALUE_NAMES[right]}", node)
             if left == 'BOOL' and op not in ('=', '<>'):
-                raise _error("Οι λογικές τιμές συγκρίνονται μόνο με = και <>", node)
+                raise _error(ONLY_EQUALITY, node)
             return 'BOOL'
         if op == '&' or (op == '+' and 'CHAR' in (left, right)):
             return 'CHAR'
         if left not in NUMERIC or right not in NUMERIC:
             wrong = left if left not in NUMERIC else right
-            raise _error(f"Ο τελεστής {op} δέχεται αριθμούς, όχι {TYPE_NAMES[wrong]}", node)
+            raise _error(f"Το {op} θέλει αριθμούς, όχι {VALUE_NAMES[wrong]}", node)
         if op in ('DIV', 'MOD'):
             if 'REAL' in (left, right):
-                raise _error(f"Ο τελεστής {op} δέχεται μόνο ακέραιους αριθμούς", node)
+                raise _error(f"Το {op} θέλει μόνο ακέραιους αριθμούς", node)
             return 'INT'
         # Το ^ με αρνητικό εκθέτη δίνει πραγματικό· αυτό φαίνεται μόνο στην εκτέλεση
         return 'REAL' if op == '/' or 'REAL' in (left, right) else 'INT'
@@ -318,13 +344,13 @@ class Checker:
             found = [self._type(a) for a in node.args]
             for allowed, actual in zip(accepted, found):
                 if actual not in allowed:
-                    names = ' ή '.join(TYPE_NAMES[t] for t in allowed)
-                    raise _error(f"Η {node.name} δέχεται {names}, όχι {TYPE_NAMES[actual]}", node)
+                    wanted = 'αριθμό' if allowed == NUMERIC else VALUE_NAMES[allowed[0]]
+                    raise _error(f"Η συνάρτηση {node.name} θέλει {wanted}, όχι {VALUE_NAMES[actual]}", node)
             return result or found[0]
         if upper not in self._functions:
             if upper in self._procedures:
-                raise _error(f"Η διαδικασία '{node.name}' καλείται με ΚΑΛΕΣΕ, όχι μέσα σε έκφραση", node)
-            raise _error(f"Άγνωστη συνάρτηση: '{node.name}'", node)
+                raise _error(f"Η '{node.name}' είναι διαδικασία. Γράψε ΚΑΛΕΣΕ {node.name}(...) σε δική της γραμμή", node)
+            raise _error(f"Δεν υπάρχει συνάρτηση '{node.name}'. Έλεγξε αν γράφτηκε σωστά το όνομα", node)
         func = self._functions[upper]
         self._arguments(node, func)
         return func.ret_type
@@ -333,15 +359,15 @@ class Checker:
         proc = self._procedures.get(node.name.upper())
         if proc is None:
             if node.name.upper() in self._functions:
-                raise _error(f"Η συνάρτηση '{node.name}' δεν καλείται με ΚΑΛΕΣΕ, αλλά μέσα σε έκφραση", node)
-            raise _error(f"Άγνωστη διαδικασία: '{node.name}'", node)
+                raise _error(f"Η '{node.name}' είναι συνάρτηση και δεν θέλει ΚΑΛΕΣΕ. Γράψε π.χ. χ <- {node.name}(...)", node)
+            raise _error(f"Δεν υπάρχει διαδικασία '{node.name}'. Έλεγξε αν γράφτηκε σωστά το όνομα", node)
         self._arguments(node, proc)
 
     @staticmethod
     def _require_count(node: Node, wanted: int):
         if len(node.args) != wanted:
-            raise _error(f"Λάθος πλήθος ορισμάτων στο '{node.name}': "
-                         f"χρειάζονται {wanted}, δόθηκαν {len(node.args)}", node)
+            raise _error(f"Το '{node.name}' θέλει {_count(wanted, 'τιμή', 'τιμές')} στην παρένθεση, "
+                         f"αλλά έχει {len(node.args)}", node)
 
     def _arguments(self, node: Node, sub: Node):
         self._require_count(node, len(sub.params))
@@ -363,6 +389,6 @@ class Checker:
 
     @staticmethod
     def _argument_error(param: Param, sub: Node, wanted: Symbol, node: Node) -> SemanticError:
-        kind = f"πίνακα {wanted.dims} διαστάσεων τύπου" if wanted.dims else "τιμή τύπου"
-        return _error(f"Η παράμετρος '{param.name}' του '{sub.name}' περιμένει "
-                      f"{kind} {TYPE_NAMES[wanted.type]}", node)
+        kind = (f"πίνακα {_count(wanted.dims, 'διάστασης', 'διαστάσεων')} με {ELEMENT_NAMES[wanted.type]}"
+                if wanted.dims else VALUE_NAMES[wanted.type])
+        return _error(f"Η παράμετρος '{param.name}' του '{sub.name}' θέλει {kind}", node)

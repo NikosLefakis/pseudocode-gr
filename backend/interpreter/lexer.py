@@ -206,6 +206,20 @@ KEYWORDS: dict[str, TokenType] = {
 }
 
 
+UNCLOSED_TEXT = "Το κείμενο δεν κλείνει. Βάλε απόστροφο ' και στο τέλος του"
+
+_TEXT_HINT = "Τα κείμενα γράφονται με απόστροφο, π.χ. 'γεια'"
+SYMBOL_HINTS = {
+    **dict.fromkeys('²³', "Η δύναμη γράφεται με ^, π.χ. χ^2"),
+    **dict.fromkeys('‘’“”«»`´', _TEXT_HINT),
+    **dict.fromkeys('–—−', "Για αφαίρεση γράψε -"),
+    **dict.fromkeys('×·', "Για πολλαπλασιασμό γράψε *"),
+    **dict.fromkeys('{}', "Οι πίνακες γράφονται με [ ], π.χ. Π[1]"),
+    '÷': "Για διαίρεση γράψε /",
+    '%': "Για το υπόλοιπο της διαίρεσης γράψε MOD",
+    ';': "Οι εντολές δεν τελειώνουν με ερωτηματικό",
+}
+
 MAX_NUMBER_DIGITS = 300   # χωρά σε πραγματικό αριθμό (έως ~1e308)
 
 
@@ -273,6 +287,21 @@ class Lexer:
     def _error(self, msg: str) -> LexerError:
         return LexerError(msg, self.line, self.col)
 
+    @staticmethod
+    def _is_digit(ch: str) -> bool:
+        return '0' <= ch <= '9'   # το isdigit() δέχεται και το ², που δεν γίνεται αριθμός
+
+    def _is_foreign_not_equal(self) -> bool:
+        """Ένα != μέσα σε συνθήκη. Το ! αρχίζει σχόλιο, άρα το υπόλοιπο θα χανόταν σιωπηλά."""
+        if self._peek(1) != '=' or self._peek(2) == '=':
+            return False
+        for token in reversed(self.tokens):
+            if token.type in (TokenType.NEWLINE, TokenType.KW_THEN, TokenType.KW_DO):
+                return False
+            if token.type in (TokenType.KW_IF, TokenType.KW_ELSEIF, TokenType.KW_WHILE):
+                return True
+        return False
+
     # ── main tokeniser ────────────────────────────────────────────────────
     def tokenize(self) -> List[Token]:
         while self.pos < len(self.source):
@@ -295,6 +324,8 @@ class Lexer:
 
             # Comments: ! until end of line
             if ch == '!':
+                if self._is_foreign_not_equal():
+                    raise self._error("Το «διάφορο» γράφεται <> και όχι !=")
                 while self.pos < len(self.source) and self._peek() != '\n':
                     self._advance()
                 continue
@@ -305,10 +336,10 @@ class Lexer:
                 buf = []
                 while self.pos < len(self.source) and self._peek() != "'":
                     if self._peek() == '\n':
-                        raise self._error("Μη κλειστό αλφαριθμητικό (λείπει η κλειστή απόστροφος)")
+                        raise self._error(UNCLOSED_TEXT)
                     buf.append(self._advance())
                 if self.pos >= len(self.source):
-                    raise self._error("Μη κλειστό αλφαριθμητικό")
+                    raise self._error(UNCLOSED_TEXT)
                 self._advance()  # consume closing '
                 self._add(TokenType.STRING, ''.join(buf), start_line, start_col)
                 continue
@@ -319,16 +350,16 @@ class Lexer:
                 buf = []
                 while self.pos < len(self.source) and self._peek() != '"':
                     if self._peek() == '\n':
-                        raise self._error("Μη κλειστό αλφαριθμητικό (λείπει η κλειστή εισαγωγική)")
+                        raise self._error(UNCLOSED_TEXT)
                     buf.append(self._advance())
                 if self.pos >= len(self.source):
-                    raise self._error("Μη κλειστό αλφαριθμητικό")
+                    raise self._error(UNCLOSED_TEXT)
                 self._advance()
                 self._add(TokenType.STRING, ''.join(buf), start_line, start_col)
                 continue
 
             # Numbers
-            if ch.isdigit():
+            if self._is_digit(ch):
                 self._read_number(start_line, start_col)
                 continue
 
@@ -372,7 +403,7 @@ class Lexer:
                     self._advance()
                     self._add(TokenType.DOTDOT, '..', start_line, start_col)
                 else:
-                    raise self._error("Άγνωστος χαρακτήρας: '.' (εννοείτε '..'?)")
+                    raise self._error("Μια τελεία εδώ δεν ταιριάζει. Γράφεται μόνο μέσα σε δεκαδικό αριθμό, π.χ. 1.5")
                 continue
 
             # Στη ΓΛΩΣΣΑ το & στην αρχή μιας γραμμής συνεχίζει την προηγούμενη εντολή
@@ -410,19 +441,20 @@ class Lexer:
                 self._read_ident(start_line, start_col)
                 continue
 
-            raise self._error(f"Άγνωστος χαρακτήρας: '{ch}'")
+            hint = f". {SYMBOL_HINTS[ch]}" if ch in SYMBOL_HINTS else ''
+            raise self._error(f"Το σύμβολο {ch} δεν υπάρχει στη ΓΛΩΣΣΑ{hint}")
 
         self._add(TokenType.EOF, None)
         return self.tokens
 
     def _read_number(self, start_line: int, start_col: int):
         buf = []
-        too_long = LexerError(f"Ο αριθμός ξεπερνά τα {MAX_NUMBER_DIGITS} ψηφία", start_line, start_col)
-        while self._peek().isdigit():
+        too_long = LexerError(f"Ο αριθμός έχει πάρα πολλά ψηφία (το όριο είναι {MAX_NUMBER_DIGITS})", start_line, start_col)
+        while self._is_digit(self._peek()):
             buf.append(self._advance())
-        if self._peek() == '.' and self.source[self.pos + 1:self.pos + 2].isdigit():
+        if self._peek() == '.' and self._is_digit(self._peek(1)):
             buf.append(self._advance())  # .
-            while self._peek().isdigit():
+            while self._is_digit(self._peek()):
                 buf.append(self._advance())
             if len(buf) > MAX_NUMBER_DIGITS:
                 raise too_long
@@ -431,6 +463,18 @@ class Lexer:
             if len(buf) > MAX_NUMBER_DIGITS:
                 raise too_long
             self._add(TokenType.INTEGER, int(''.join(buf)), start_line, start_col)
+
+        self._reject_glued_name(''.join(buf), start_line, start_col)
+
+    def _reject_glued_name(self, number: str, line: int, col: int):
+        """3α: ούτε όνομα ούτε γινόμενο. Το 3DIV2 όμως διαβάζεται κανονικά."""
+        end = self.pos
+        while end < len(self.source) and self._IDENT_CONT.match(self.source[end]):
+            end += 1
+        word = self.source[self.pos:end]
+        if word and word.upper().rstrip('0123456789') not in KEYWORDS:
+            raise LexerError(f"Το '{number}{word}' δεν είναι σωστό. Ένα όνομα δεν αρχίζει με αριθμό. "
+                             f"Για πολλαπλασιασμό γράψε {number}*{word}", line, col)
 
     def _read_ident(self, start_line: int, start_col: int):
         buf = []

@@ -18,9 +18,10 @@ import sys
 from typing import Any, Dict, List, Optional, Tuple
 
 from .ast_nodes import *
-from .checker import TYPE_NAMES
+from .checker import TYPE_NAMES, VALUE_NAMES
 from .lexer import LexerError
 from .parser import ParseError
+from .words import alphabetical_key
 
 
 # ─── Exceptions used for control flow ────────────────────────────────────────
@@ -37,14 +38,15 @@ class RuntimeError_(Exception):
         self.col  = col
 
 class InputExhausted(Exception):
-    pass
+    line = 0
 
 class StepLimitExceeded(Exception):
-    pass
+    line = 0   # η εντολή όπου σταμάτησε η εκτέλεση
 
 
 MAX_STEPS     = 200_000   # guard against infinite loops
 MAX_OUTPUT    = 5_000     # characters; truncate beyond this
+TOO_MUCH_OUTPUT = "Το πρόγραμμα έγραψε πάρα πολλά και σταμάτησε. Μήπως μια επανάληψη δεν τελειώνει ποτέ;"
 
 # Το MAX_STEPS μετρά πράξεις, όχι το κόστος τους: μία μόνο πράξη (9^9^9) ή λίγοι
 # διπλασιασμοί (s ← s & s) θα πάγωναν τον server, γι' αυτό περιορίζεται και το μέγεθος.
@@ -62,28 +64,29 @@ MAX_CALL_DEPTH  = 1_000     # φωλιασμένες κλήσεις υποπρο
 sys.setrecursionlimit(max(sys.getrecursionlimit(), 20 * MAX_CALL_DEPTH))
 
 TRIG_DECIMALS  = 12
+SHOWN_DIGITS   = 15        # όσα ψηφία κρατά σωστά ένας πραγματικός: 0.1 + 0.2 → 0.3
 ARITHMETIC_OPS = {'+', '-', '*', '/', 'DIV', 'MOD', '^'}
 
 
 # ─── Built-in functions ───────────────────────────────────────────────────────
 def _coerce_num(args, n_expected, fname, idx=0):
     if len(args) < n_expected:
-        raise RuntimeError_(f"Η συνάρτηση {fname} χρειάζεται {n_expected} ορίσματα")
+        raise RuntimeError_(f"Η συνάρτηση {fname} χρειάζεται {n_expected} τιμές στην παρένθεση")
     v = args[idx]
     if not isinstance(v, (int, float)):
-        raise RuntimeError_(f"Η συνάρτηση {fname} δέχεται αριθμητική παράμετρο, όχι '{v}'")
+        raise RuntimeError_(f"Η συνάρτηση {fname} θέλει αριθμό, όχι '{v}'")
     return v
 
 def _safe_sqrt(args):
     x = _coerce_num(args, 1, "ΑΡΣ")
     if x < 0:
-        raise RuntimeError_(f"Τετραγωνική ρίζα αρνητικού αριθμού: ΑΡΣ({x})")
+        raise RuntimeError_(f"Δεν υπάρχει τετραγωνική ρίζα αρνητικού αριθμού ({x})")
     return math.sqrt(x)
 
 def _safe_log(args):
     x = _coerce_num(args, 1, "ΛΟΓ")
     if x <= 0:
-        raise RuntimeError_(f"Λογάριθμος μη θετικού αριθμού: ΛΟΓ({x})")
+        raise RuntimeError_(f"Ο λογάριθμος υπάρχει μόνο για θετικούς αριθμούς, όχι για {x}")
     return math.log(x)
 
 def _trig(function, degrees):
@@ -94,7 +97,7 @@ def _trig(function, degrees):
 def _safe_tan(args):
     x = _coerce_num(args, 1, "ΕΦ")
     if _trig(math.cos, x) == 0:
-        raise RuntimeError_(f"Ο εφαπτόμενος δεν ορίζεται για αυτή την τιμή: ΕΦ({x})")
+        raise RuntimeError_(f"Η εφαπτομένη δεν υπάρχει για γωνία {x} μοιρών")
     return _trig(math.tan, x)
 
 BUILTINS: Dict[str, callable] = {
@@ -174,7 +177,7 @@ class Environment:
     def get(self, name: str, line: int = 0) -> Any:
         value = self.raw(name)
         if value is UNSET:
-            raise RuntimeError_(f"Η μεταβλητή '{name}' χρησιμοποιείται πριν πάρει τιμή", line)
+            raise RuntimeError_(f"Η '{name}' δεν έχει πάρει ακόμα τιμή. Δώσε της μία πριν τη χρησιμοποιήσεις", line)
         return value
 
     def set(self, name: str, value: Any):
@@ -224,7 +227,7 @@ class Interpreter:
         try:
             self._run_block(program.body, env)
         except RecursionError:
-            raise RuntimeError_("Υπερβολικά βαθιά αναδρομή ή υπερβολικά σύνθετη έκφραση")
+            raise RuntimeError_("Ένα υποπρόγραμμα καλεί τον εαυτό του πάρα πολλές φορές, ή μια πράξη είναι πάρα πολύ μεγάλη")
 
         self._env = env
         return ''.join(self._output)
@@ -261,7 +264,11 @@ class Interpreter:
     # ── Block execution ───────────────────────────────────────────────────
     def _run_block(self, stmts: List[Node], env: Environment):
         for stmt in stmts:
-            self._run_stmt(stmt, env)
+            try:
+                self._run_stmt(stmt, env)
+            except (InputExhausted, StepLimitExceeded) as e:
+                e.line = e.line or stmt.line
+                raise
 
     def _trace(self, line: int, env: Environment, check: Optional[str] = None):
         self._env = env
@@ -318,9 +325,9 @@ class Interpreter:
             end   = self._eval(node.end,   env)
             step  = self._eval(node.step,  env) if node.step else 1
             if not isinstance(step, (int, float)):
-                raise RuntimeError_(f"Το βήμα του βρόχου ΓΙΑ πρέπει να είναι αριθμός", node.line)
+                raise RuntimeError_("Το ΜΕ_ΒΗΜΑ θέλει αριθμό", node.line)
             if step == 0:
-                raise RuntimeError_("Το βήμα του βρόχου ΓΙΑ δεν μπορεί να είναι 0", node.line)
+                raise RuntimeError_("Το ΜΕ_ΒΗΜΑ δεν μπορεί να είναι 0, γιατί η επανάληψη δεν θα τελείωνε ποτέ", node.line)
             counter = VarRef(name=node.var, line=node.line, col=node.col)
             self._assign(counter, start, env)
             # Ο μετρητής κρατά και την τιμή που τερμάτισε τον βρόχο (1..3 → 4)
@@ -363,7 +370,9 @@ class Interpreter:
 
     def _case_matches(self, case: CaseClause, value: Any, env: Environment) -> bool:
         return (any(value == self._eval(v, env) for v in case.values)
-                or any(self._eval(low, env) <= value <= self._eval(high, env) for low, high in case.ranges)
+                or any(self._compare('<=', self._eval(low, env), value, case.line)
+                       and self._compare('<=', value, self._eval(high, env), case.line)
+                       for low, high in case.ranges)
                 or any(self._compare(op, value, self._eval(v, env), case.line) for op, v in case.comparisons))
 
     # ── Expression evaluation ─────────────────────────────────────────────
@@ -382,14 +391,14 @@ class Interpreter:
             row, position = self._array_cell(node, env)
             if row[position] is UNSET:
                 shown = ','.join(str(self._eval(i, env)) for i in node.indices)
-                raise RuntimeError_(f"Το στοιχείο {node.name}[{shown}] χρησιμοποιείται πριν πάρει τιμή", node.line)
+                raise RuntimeError_(f"Το στοιχείο {node.name}[{shown}] δεν έχει πάρει ακόμα τιμή", node.line)
             return row[position]
 
         if isinstance(node, UnaryOp):
             v = self._eval(node.operand, env)
             if node.op == '-':
                 if not isinstance(v, (int, float)):
-                    raise RuntimeError_(f"Δεν μπορεί να εφαρμοστεί '-' σε '{v}'", node.line)
+                    raise RuntimeError_(f"Το - θέλει αριθμό, όχι '{v}'", node.line)
                 return -v
             if node.op == 'ΟΧΙ':
                 return not self._to_bool(v, node.line)
@@ -438,23 +447,24 @@ class Interpreter:
         if op == '<>':
             return left != right
         if op in ('<', '>', '<=', '>='):
+            if isinstance(left, str) and isinstance(right, str):
+                left, right = alphabetical_key(left), alphabetical_key(right)
             try:
                 if op == '<':  return left < right
                 if op == '>':  return left > right
                 if op == '<=': return left <= right
                 if op == '>=': return left >= right
             except TypeError:
-                raise RuntimeError_(f"Δεν μπορεί να συγκριθεί '{left}' με '{right}'", line)
+                raise RuntimeError_(f"Δεν γίνεται να συγκρίνεις το '{left}' με το '{right}'", line)
 
         raise RuntimeError_(f"Άγνωστος τελεστής: '{op}'", line)
 
     def _arithmetic(self, op: str, left, right, line: int):
         if op in ('/', 'DIV', 'MOD') and right == 0:
-            suffix = '' if op == '/' else f' ({op})'
-            raise RuntimeError_(f"Διαίρεση με μηδέν{suffix}", line)
+            raise RuntimeError_(f"Διαίρεση με το μηδέν: δεξιά από το {op} βγήκε 0", line)
         if op in ('DIV', 'MOD'):
             if left != int(left) or right != int(right):
-                raise RuntimeError_(f"Ο τελεστής {op} δέχεται μόνο ακέραιους αριθμούς", line)
+                raise RuntimeError_(f"Το {op} θέλει μόνο ακέραιους αριθμούς", line)
             left, right = int(left), int(right)
         if op == '^':
             self._check_power(left, right, line)
@@ -479,21 +489,21 @@ class Interpreter:
     def _check_power(self, base, exponent, line: int):
         """Reject powers that are undefined, or too large to even compute."""
         if base == 0 and exponent < 0:
-            raise RuntimeError_("Το 0 δεν υψώνεται σε αρνητική δύναμη", line)
+            raise RuntimeError_("Το 0 δεν μπορεί να υψωθεί σε αρνητική δύναμη", line)
         if base < 0 and exponent != int(exponent):
-            raise RuntimeError_("Αρνητικός αριθμός δεν υψώνεται σε μη ακέραια δύναμη", line)
+            raise RuntimeError_("Ένας αρνητικός αριθμός υψώνεται μόνο σε ακέραια δύναμη", line)
         if (isinstance(base, int) and isinstance(exponent, int) and abs(base) > 1
                 and abs(exponent) * (base.bit_length() - 1) > MAX_INT_BITS):
             raise self._too_large(line)
 
     @staticmethod
     def _too_large(line: int) -> RuntimeError_:
-        return RuntimeError_("Ο αριθμός που προκύπτει είναι πολύ μεγάλος", line)
+        return RuntimeError_("Το αποτέλεσμα είναι πολύ μεγάλος αριθμός", line)
 
     def _concat(self, left, right, line: int) -> str:
         result = self._to_str(left) + self._to_str(right)
         if len(result) > MAX_STRING:
-            raise RuntimeError_(f"Το κείμενο ξεπέρασε τους {MAX_STRING} χαρακτήρες", line)
+            raise RuntimeError_(f"Το κείμενο έγινε πολύ μεγάλο (το όριο είναι {MAX_STRING} χαρακτήρες)", line)
         self._tick(len(result) // CELLS_PER_STEP)
         return result
 
@@ -508,12 +518,14 @@ class Interpreter:
                 return BUILTINS[upper](args)
             except RuntimeError_ as e:
                 raise RuntimeError_(e.greek_message, line)
-            except Exception as e:
-                raise RuntimeError_(f"Σφάλμα στη συνάρτηση {name}: {e}", line)
+            except OverflowError:
+                raise self._too_large(line)
+            except (TypeError, ValueError):
+                raise RuntimeError_(f"Η συνάρτηση {name} δεν δουλεύει με αυτή την τιμή", line)
 
         # User-defined function
         if upper not in self._functions:
-            raise RuntimeError_(f"Άγνωστη συνάρτηση: '{name}'", line)
+            raise RuntimeError_(f"Δεν υπάρχει συνάρτηση '{name}'", line)
         func = self._functions[upper]
         # Οι συναρτήσεις δεν αλλάζουν τα ορίσματά τους, άρα δουλεύουν σε αντίγραφα των πινάκων
         args = [self._copy(self._argument(a, env)) for a in arg_nodes]
@@ -527,8 +539,8 @@ class Interpreter:
                 return rs.value
 
         if child_env.raw(func.name) is UNSET:
-            raise RuntimeError_(f"Η συνάρτηση '{func.name}' τελείωσε χωρίς να πάρει τιμή "
-                                f"(λείπει το {func.name} ← ...)", line)
+            raise RuntimeError_(f"Η συνάρτηση '{func.name}' τελείωσε χωρίς αποτέλεσμα. "
+                                f"Γράψε μέσα της {func.name} <- ...", line)
         return child_env.get(func.name)
 
     def _call_procedure(self, name: str, arg_nodes: List[Node], env: Environment, line: int):
@@ -536,7 +548,7 @@ class Interpreter:
 
         # Check built-ins that behave like procedures (none standard, but allows extension)
         if upper not in self._procedures:
-            raise RuntimeError_(f"Άγνωστη διαδικασία: '{name}'", line)
+            raise RuntimeError_(f"Δεν υπάρχει διαδικασία '{name}'", line)
         proc = self._procedures[upper]
         targets = [self._resolve_reference(a, env) for a in arg_nodes]
         args = [self._argument(a, env, may_be_unset=True) for a in targets]
@@ -554,8 +566,8 @@ class Interpreter:
     def _run_subprogram(self, sub: Node, env: Environment, line: int):
         if self._depth >= MAX_CALL_DEPTH:
             raise RuntimeError_(
-                f"Υπερβολικά βαθιά αναδρομή στο '{sub.name}' (πάνω από {MAX_CALL_DEPTH} κλήσεις). "
-                "Μήπως λείπει η συνθήκη τερματισμού;", line)
+                f"Το '{sub.name}' καλεί τον εαυτό του πάνω από {MAX_CALL_DEPTH} φορές. "
+                "Έλεγξε πότε πρέπει να σταματά", line)
         self._depth += 1
         try:
             self._run_block(sub.body, env)
@@ -606,8 +618,8 @@ class Interpreter:
     def _assign(self, target: Node, value: Any, env: Environment):
         # Οι τύποι ελέγχονται πριν την εκτέλεση, εκτός από το ακέραιος ^ αρνητικός
         if isinstance(value, float) and env.type_of(target.name) == 'INT':
-            raise RuntimeError_(f"Η μεταβλητή '{target.name}' είναι ΑΚΕΡΑΙΑ και δεν δέχεται "
-                                f"την τιμή {self._to_str(value)}", target.line)
+            raise RuntimeError_(f"Η '{target.name}' είναι ΑΚΕΡΑΙΑ, "
+                                f"αλλά της δίνεις τον πραγματικό αριθμό {self._to_str(value)}", target.line)
         if isinstance(target, ArrayRef):
             row, position = self._array_cell(target, env)
             row[position] = value
@@ -617,10 +629,10 @@ class Interpreter:
     # ── Arrays ────────────────────────────────────────────────────────────
     def _make_array(self, dims: List[int]) -> list:
         if len(dims) > MAX_DIMENSIONS:
-            raise RuntimeError_(f"Ο πίνακας έχει πάνω από {MAX_DIMENSIONS} διαστάσεις")
+            raise RuntimeError_(f"Ένας πίνακας μπορεί να έχει ως {MAX_DIMENSIONS} διαστάσεις")
         cells = math.prod(dims)
         if cells > MAX_ARRAY_CELLS:
-            raise RuntimeError_(f"Ο πίνακας ξεπερνά τα {MAX_ARRAY_CELLS} στοιχεία")
+            raise RuntimeError_(f"Ο πίνακας είναι πολύ μεγάλος (το όριο είναι {MAX_ARRAY_CELLS} στοιχεία)")
         self._tick(cells * len(dims) // CELLS_PER_STEP)
 
         def build(sizes: List[int]) -> list:
@@ -643,7 +655,9 @@ class Interpreter:
         for depth, index in enumerate(indices):
             if not 1 <= index <= len(row):
                 shown = ','.join(map(str, indices))
-                raise RuntimeError_(f"Εκτός ορίων πίνακα '{node.name}': {node.name}[{shown}]", node.line)
+                which = "Ο αριθμός" if len(indices) == 1 else f"Ο {depth + 1}ος αριθμός"
+                raise RuntimeError_(f"Το στοιχείο {node.name}[{shown}] δεν υπάρχει. "
+                                    f"{which} στις αγκύλες πρέπει να είναι από 1 ως {len(row)}", node.line)
             if depth < len(indices) - 1:
                 row = row[index - 1]
         return row, indices[-1] - 1
@@ -654,8 +668,8 @@ class Interpreter:
             return self._input_fn(line)
         if self._in_idx >= len(self._inputs):
             raise InputExhausted(
-                f"Το πρόγραμμα ζήτησε εισαγωγή αλλά δεν υπάρχουν άλλες τιμές (γραμμή {line}). "
-                "Παρακαλώ δώσε περισσότερες τιμές εισαγωγής.")
+                "Το ΔΙΑΒΑΣΕ ζητά κι άλλη τιμή, αλλά δεν υπάρχει άλλη. "
+                "Μήπως το πρόγραμμα διαβάζει περισσότερες φορές από όσες πρέπει;")
         val = self._inputs[self._in_idx].strip()
         self._in_idx += 1
         return val
@@ -668,20 +682,22 @@ class Interpreter:
         text = raw.strip()
         if var_type == 'BOOL' and text.upper() in ('ΑΛΗΘΗΣ', 'ΨΕΥΔΗΣ'):
             return text.upper() == 'ΑΛΗΘΗΣ'
-        if var_type in ('INT', 'REAL'):
+        # Η Python δέχεται και το 1_000 και ψηφία άλλων αλφαβήτων
+        numeric = var_type in ('INT', 'REAL') and text.isascii() and '_' not in text
+        if numeric:
             try:
                 return int(text)
             except ValueError:
                 pass
-        if var_type == 'REAL':
+        if numeric and var_type == 'REAL':
             try:
                 number = float(text.replace(',', '.'))
                 if math.isfinite(number):   # τα «nan» και «inf» δεν είναι αριθμοί
                     return number
             except ValueError:
                 pass
-        raise RuntimeError_(f"Η τιμή '{raw[:MAX_SHOWN_INPUT]}' δεν ταιριάζει στη μεταβλητή "
-                            f"'{target.name}' που είναι {TYPE_NAMES[var_type]}", target.line)
+        raise RuntimeError_(f"Έδωσες '{raw[:MAX_SHOWN_INPUT]}', αλλά η '{target.name}' είναι "
+                            f"{TYPE_NAMES[var_type]} και θέλει {VALUE_NAMES[var_type]}", target.line)
 
     # ── Output helper ─────────────────────────────────────────────────────
     def _emit(self, text: str):
@@ -691,15 +707,15 @@ class Interpreter:
             self._output.append(text)
             if sum(len(s) for s in self._output) > MAX_OUTPUT:
                 self._output.append('\n[Η έξοδος περικόπηκε]\n')
-                raise StepLimitExceeded(f"Η έξοδος ξεπέρασε τους {MAX_OUTPUT} χαρακτήρες.")
+                raise StepLimitExceeded(TOO_MUCH_OUTPUT)
 
     # ── Helpers ───────────────────────────────────────────────────────────
     def _tick(self, cost: int = 1):
         self._steps += cost
         if self._steps > MAX_STEPS:
             raise StepLimitExceeded(
-                f"Υπέρβαση ορίου εκτέλεσης ({MAX_STEPS:,} βήματα). "
-                "Μήπως υπάρχει άπειρος βρόχος;"
+                "Το πρόγραμμα έκανε πάρα πολλά βήματα και σταμάτησε. "
+                "Μήπως μια επανάληψη δεν τελειώνει ποτέ;"
             )
 
     @staticmethod
@@ -711,7 +727,7 @@ class Interpreter:
                 return float(v)
             except ValueError:
                 pass
-        raise RuntimeError_(f"Αναμενόταν αριθμός, βρέθηκε '{v}'", line)
+        raise RuntimeError_(f"Εδώ χρειάζεται αριθμός, όχι '{v}'", line)
 
     @staticmethod
     def _to_bool(v: Any, line: int) -> bool:
@@ -719,7 +735,7 @@ class Interpreter:
             return v
         if isinstance(v, int):
             return v != 0
-        raise RuntimeError_(f"Αναμενόταν λογική τιμή, βρέθηκε '{v}'", line)
+        raise RuntimeError_(f"Εδώ χρειάζεται συνθήκη, όχι '{v}'", line)
 
     @staticmethod
     def _to_str(v: Any) -> str:
@@ -728,5 +744,5 @@ class Interpreter:
         if isinstance(v, float):
             if v == int(v) and abs(v) < 1e15:
                 return str(int(v))
-            return str(v)
+            return str(float(f'{v:.{SHOWN_DIGITS}g}'))
         return str(v)
