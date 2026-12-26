@@ -93,7 +93,7 @@ function Download({ children }: { children: ReactNode }) {
 }
 
 const DownloadRow = ({ system: { name, detail, url } }: { system: System }) => {
-  const text = <><span className="display text-[clamp(30px,4.6vw,60px)] leading-none">{name}</span><span className="text-right text-base sm:text-xl">{url ? detail : 'Ετοιμάζεται'}</span></>
+  const text = <><span className="display text-[clamp(30px,4.6vw,60px)] leading-none">{name}</span><span className="ml-auto text-right text-base sm:text-xl">{url ? detail : 'Ετοιμάζεται'}</span></>
   const row = 'flex min-h-[92px] items-center justify-between gap-5 py-5 sm:min-h-[124px]'
   return url ? <a href={url} download className={`download-row ${row}`}>{text}<span className="download-arrow">{Icon.download}</span></a> : <div className={row}>{text}</div>
 }
