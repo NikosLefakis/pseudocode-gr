@@ -9,8 +9,7 @@ dependencies = [
   "websockets",
   "pydantic",
   "python-multipart",
-  "pywebview ; sys_platform != 'linux'",
-  "pywebview[pyside6] ; sys_platform == 'linux'",
+  "pywebview",
 ]
 
 [dependency-groups]

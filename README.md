@@ -122,7 +122,7 @@
 
 ## Εφαρμογή για υπολογιστή (`desktop/`)
 
-Το ίδιο IDE σε δικό του παράθυρο ([pywebview](https://pywebview.flowrl.com)), για macOS, Windows και Linux.
+Το ίδιο IDE σε δικό του παράθυρο ([pywebview](https://pywebview.flowrl.com)), για macOS και Windows.
 Δουλεύει χωρίς ίντερνετ: έχει μέσα Python, τον διερμηνευτή του `backend/`, τον editor και τις γραμματοσειρές.
 Το πακέτο φτιάχνεται από τα `frontend/` και `backend/`, δεν υπάρχει δεύτερο αντίγραφο του κώδικα.
 
@@ -142,7 +142,7 @@ uv run pytest tests
 uv run pyinstaller pseudocode.spec --noconfirm     # dist/Pseudocode.app, ή φάκελος dist/Pseudocode
 ```
 
-Το PyInstaller φτιάχνει πακέτο μόνο για το σύστημα όπου τρέχει. Για όλα μαζί υπάρχει το
+Το PyInstaller φτιάχνει πακέτο μόνο για το σύστημα όπου τρέχει. Και για τα δύο μαζί υπάρχει το
 `.github/workflows/desktop.yml` (GitHub → Actions → Desktop app → Run workflow).
 Τα πακέτα δεν έχουν ψηφιακή υπογραφή εκδότη, άρα macOS και Windows προειδοποιούν στο πρώτο άνοιγμα.
 
@@ -201,8 +201,8 @@ npm run dev      # http://localhost:5173
 - `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή. Χωρίς προφίλ όλα δουλεύουν το ίδιο.
 - `src/programs.ts`: τα προγράμματα κάθε μαθητή· `src/files.ts`: κατέβασμα και άνοιγμα `.gls`· `src/backup.ts`: ολόκληρο προφίλ σε αρχείο.
 - `src/theme.ts`, `workspace.ts`, `runState.ts`, `explain.ts`, `shortcuts.ts`: λογική χωρίς React, με τεστ στο `tests/`.
-- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από το `.env.production`, στα `VITE_DOWNLOAD_MAC`, `VITE_DOWNLOAD_WINDOWS`
-  και `VITE_DOWNLOAD_LINUX`. Όποιο λείπει γράφει «Ετοιμάζεται».
+- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από το `.env.production`, στα `VITE_DOWNLOAD_MAC`
+  και `VITE_DOWNLOAD_WINDOWS`. Όποιο λείπει γράφει «Ετοιμάζεται».
 - `src/hooks.ts`: WebSocket, χρώματα και συντομεύσεις μέσα στο React.
 
 ## Tests

@@ -30,8 +30,7 @@ def storage_folder() -> str | None:
     """Πού μένουν τα προφίλ και ο κώδικας. Στο macOS το ορίζει το σύστημα."""
     if sys.platform == "darwin":
         return None
-    base = os.environ.get("APPDATA") if sys.platform == "win32" else os.environ.get("XDG_DATA_HOME")
-    return str(Path(base or Path.home() / ".local" / "share") / NAME)
+    return str(Path(os.environ["APPDATA"]) / NAME)
 
 
 def open_window():
@@ -48,8 +47,7 @@ def open_window():
 def main():
     webview.settings["ALLOW_DOWNLOADS"] = True   # κατέβασμα προγραμμάτων και αντιγράφων προφίλ
     open_window()
-    webview.start(gui="qt" if sys.platform == "linux" else None, private_mode=False, storage_path=storage_folder(),
-                  localization=GREEK)
+    webview.start(private_mode=False, storage_path=storage_folder(), localization=GREEK)
     # Ένα πρόγραμμα που τρέχει ακόμα έχει δικό του thread και θα κρατούσε την εφαρμογή ανοιχτή στο παρασκήνιο
     os._exit(0)
 

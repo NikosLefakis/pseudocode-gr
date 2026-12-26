@@ -27,6 +27,6 @@ test('the download button matches the computer', () => {
   assert.equal(systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0), 'mac')
   assert.equal(systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5), null)   // iPad
   assert.equal(systemOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0), 'windows')
-  assert.equal(systemOf('Mozilla/5.0 (X11; Linux x86_64)', 0), 'linux')
+  assert.equal(systemOf('Mozilla/5.0 (X11; Linux x86_64)', 0), null)
   assert.equal(systemOf('Mozilla/5.0 (Linux; Android 15)', 5), null)
 })
