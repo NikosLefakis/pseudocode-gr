@@ -5,10 +5,11 @@ export const MOD = isMac ? '⌘' : 'Ctrl '
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
 
+export const PANEL_BUTTON = 'min-h-[40px] rounded-[5px] border border-mute px-4 font-semibold enabled:hover:bg-hover disabled:opacity-50'
+
 /** Κουμπί με περίγραμμα, για ενέργειες μέσα στα πάνελ. */
 export const PanelButton = ({ className = '', ...props }: ButtonProps) => (
-  <button type="button" {...props}
-    className={`min-h-[40px] rounded-[5px] border border-mute px-4 font-semibold enabled:hover:bg-hover disabled:opacity-50 ${className}`} />
+  <button type="button" {...props} className={`${PANEL_BUTTON} ${className}`} />
 )
 
 export const IconButton = ({ label, children, className = '', ...props }: ButtonProps & { label: string }) => (

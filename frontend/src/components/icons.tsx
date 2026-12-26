@@ -20,6 +20,9 @@ export const Icon = {
   run:     <svg {...solid} className="h-3.5 w-3.5"><path d="M2.500 1.200v11.600L12 7z"/></svg>,
   runBig:  <svg {...solid} className="h-[22px] w-[22px]"><path d="M2.500 1.200v11.600L12 7z"/></svg>,
   stop:    <svg {...solid} className="h-3 w-3"><path d="M1 1h12v12H1z"/></svg>,
+  pause:    <svg {...solid} className="h-3.5 w-3.5"><path d="M2.500 1.500h3v11h-3zM8.500 1.500h3v11h-3z"/></svg>,
+  check:    <svg {...outline} viewBox="0 0 16 16" strokeWidth={2.4} className="h-1/2 w-1/2"><path d="M3 8.500l3.500 3.500L13 4.500"/></svg>,
+  download: <svg {...outline} strokeWidth={2.2} className="h-6 w-6 shrink-0"><path d="M11 3v11M6 9.500l5 5 5-5M4 18.500h14"/></svg>,
   step:    <svg {...outline} viewBox="0 0 16 16" strokeWidth={1.8} className="h-4 w-4"><path d="M2 8a6 5 0 0 1 11.500-1.500M13.800 2.500v4.200H9.600"/><circle cx="8" cy="13" r="1.400" fill="currentColor" stroke="none"/></svg>,
 }
 

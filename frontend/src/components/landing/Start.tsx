@@ -15,7 +15,7 @@ export function Start({ onEnter }: { onEnter: (profile: Profile) => void }) {
     <div className="flex min-h-dvh flex-col bg-edit text-base text-ink">
       <main className="rise m-auto w-full max-w-[460px] px-6 py-10">
         <Logo />
-        <h1 className="display pb-8 pt-5 text-[40px] font-extrabold leading-[1.05] tracking-[-0.03em]">Γράψε ΓΛΩΣΣΑ</h1>
+        <h1 className="display pb-8 pt-5 text-[40px] font-bold leading-[1.05]">Γράψε ΓΛΩΣΣΑ</h1>
         <Entry onEnter={onEnter} />
       </main>
       <InfoLinks onOpen={setInfoPage} className="justify-center pb-4" />

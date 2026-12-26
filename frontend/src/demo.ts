@@ -23,8 +23,21 @@ const PAUSES: [number, string | null, string | null][] = [
 ]
 const OUTPUT = '3\n'
 
-export const DEMO_START = 2                  // στον πρώτο έλεγχο του ΟΣΟ, όπου υπάρχουν ήδη τιμές
-export const DEMO_END   = PAUSES.length      // το πρόγραμμα τελείωσε
+export const DEMO_END = PAUSES.length      // το πρόγραμμα τελείωσε
+
+const CHECK_LINE = 7, LOOP_LINE = 8
+
+export interface TraceRow { line: number; check: string; amount: string; months: string; output: string }
+
+/** Τι έκανε κάθε εντολή. Μια τιμή γράφεται μόνο στη σειρά όπου άλλαξε. */
+export const TRACE: TraceRow[] = PAUSES.map(([line, amount, months], i) => {
+  const next = PAUSES[i + 1]
+  const changed = (before: string | null, after?: string | null) => (after && after !== before ? after : '')
+  return {
+    line, check: line !== CHECK_LINE ? '' : next?.[0] === LOOP_LINE ? 'Αληθής' : 'Ψευδής',
+    amount: changed(amount, next?.[1]), months: changed(months, next?.[2]), output: next ? '' : OUTPUT.trim(),
+  }
+})
 
 const variables = ([, amount, months]: (typeof PAUSES)[number]): Variable[] => [
   { name: 'ποσό', type: 'INT', value: amount }, { name: 'μήνες', type: 'INT', value: months },

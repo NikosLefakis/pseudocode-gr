@@ -1,19 +1,20 @@
 import { useState } from 'react'
-import { backupName, exportProfile } from '../backup'
+import { backupName, exportProfile, importProfile } from '../backup'
 import { STORAGE_PLACE } from '../config'
 import { download } from '../files'
 import { groupByCategory, type GlossaFile } from '../library'
 import { isGuest, loadProfiles, MAX_NAME, profileFromGuest, renameProfile, type Profile } from '../profiles'
 import { Dialog } from './Dialog'
 import { NameForm } from './NameForm'
-import { PanelButton } from './ui'
+import { OpenFile } from './OpenFile'
+import { PANEL_BUTTON, PanelButton } from './ui'
 
 interface ProfileDialogProps {
   profile: Profile
   files: GlossaFile[]
   solved: string[]
   onClose: () => void
-  onChange: (profile: Profile) => void   // νέο όνομα, ή νέο προφίλ από το «Χωρίς προφίλ»
+  onChange: (profile: Profile) => void   // νέο όνομα, νέο προφίλ από το «Χωρίς προφίλ» ή προφίλ από αντίγραφο
   onLeave: () => void
   onDelete: () => void
 }
@@ -48,6 +49,7 @@ export function ProfileDialog({ profile, files, solved, onClose, onChange, onLea
       <div className="flex flex-wrap gap-2">
         {!guest && !renaming && <PanelButton onClick={() => setRenaming(true)}>Μετονομασία</PanelButton>}
         <PanelButton onClick={() => download(backupName(profile), exportProfile(profile))}>Κατέβασμα αντιγράφου</PanelButton>
+        <OpenFile className={PANEL_BUTTON} onFile={bytes => onChange(importProfile(bytes))}>Άνοιγμα αντιγράφου</OpenFile>
         <PanelButton onClick={onLeave}>{guest ? 'Έξοδος' : 'Αλλαγή προφίλ'}</PanelButton>
         {!guest && <PanelButton className="!border-transparent text-bad" onClick={confirmDelete}>Διαγραφή προφίλ</PanelButton>}
       </div>

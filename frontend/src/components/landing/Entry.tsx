@@ -1,15 +1,11 @@
 import { useId, useState } from 'react'
-import { importProfile } from '../../backup'
 import { STORAGE_PLACE } from '../../config'
 import { createProfile, GUEST, loadProfiles, MAX_NAME, type Profile } from '../../profiles'
 import { loadWorkspace } from '../../workspace'
 import { Icon } from '../icons'
 import { NameForm } from '../NameForm'
-import { OpenFile } from '../OpenFile'
 
-const LINK = 'min-h-[44px] font-semibold text-kw underline decoration-1 underline-offset-4 hover:decoration-2'
-
-/** Επιλογή υπάρχοντος προφίλ, νέο προφίλ, προφίλ από αντίγραφο ή είσοδος χωρίς προφίλ. */
+/** Δημιουργία προφίλ ή είσοδος χωρίς προφίλ. Όποιος έχει ήδη προφίλ σε αυτή τη συσκευή το βλέπει πρώτο. */
 export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean) => void }) {
   const id = useId()
   const [profiles] = useState(loadProfiles)
@@ -32,13 +28,12 @@ export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean)
           </ul>
         </section>
       )}
-      <NameForm label={profiles.length ? 'Νέο προφίλ' : 'Πώς σε λένε;'} action="Ξεκίνα" max={MAX_NAME} placeholder="Όνομα ή ψευδώνυμο"
+      <NameForm label="Δημιουργία προφίλ" action="Δημιουργία" max={MAX_NAME} placeholder="Όνομα ή ψευδώνυμο"
         taken={() => loadProfiles().map(p => p.name)} onSubmit={name => onEnter(createProfile(name), true)}
-        help={`Μένει μόνο σε αυτόν τον ${STORAGE_PLACE} και δεν έχει κωδικό: το ανοίγει όποιος χρησιμοποιεί τον ίδιο υπολογιστή.`} />
-      <div className="flex flex-wrap gap-x-6">
-        <button type="button" onClick={() => onEnter(GUEST, false)} className={LINK}>Μπες χωρίς προφίλ</button>
-        <OpenFile className={LINK} onFile={bytes => onEnter(importProfile(bytes), false)}>Άνοιξε αντίγραφο προφίλ</OpenFile>
-      </div>
+        help={`Δεν έχει κωδικό και μένει μόνο σε αυτόν τον ${STORAGE_PLACE}.`} />
+      <p aria-hidden="true" className="flex items-center gap-3 text-mute before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule">ή</p>
+      <button type="button" onClick={() => onEnter(GUEST, false)}
+        className="min-h-[48px] w-full rounded-[5px] border border-mute font-bold hover:bg-hover">Σύνδεση χωρίς προφίλ</button>
     </div>
   )
 }
