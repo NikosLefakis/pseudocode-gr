@@ -17,12 +17,11 @@ from typing import List, Optional
 from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.requests import HTTPConnection
 from pydantic import BaseModel, Field
 
-from interpreter import run_glossa
-from interpreter.lexer import Lexer, LexerError
-from interpreter.parser import Parser, ParseError
-from interpreter.interpreter import Interpreter, RuntimeError_, StepLimitExceeded, InputExhausted
+from interpreter import LexerError, ParseError, compile_glossa, run_glossa
+from interactive import InteractiveSession, done_event
 from exercises import EXERCISES
 
 logging.basicConfig(level=logging.INFO)
@@ -54,11 +53,18 @@ from collections import defaultdict
 _rate: dict[str, list[float]] = defaultdict(list)
 RATE_WINDOW   = 60   # seconds
 RATE_MAX_REQS = 30   # per window per IP
+MAX_CODE_LENGTH = 50_000
 
-def _check_rate(ip: str):
+def _client_ip(conn: HTTPConnection) -> str:
+    """Client address behind nginx (X-Real-IP) or Render (X-Forwarded-For).
+    Without this, every user behind the proxy would share one rate limit."""
+    forwarded = conn.headers.get("x-real-ip") or conn.headers.get("x-forwarded-for", "").split(",")[0]
+    return forwarded.strip() or (conn.client.host if conn.client else "unknown")
+
+def _check_rate(ip: str, max_reqs: Optional[int] = None):
     now = time.time()
     reqs = [t for t in _rate[ip] if now - t < RATE_WINDOW]
-    if len(reqs) >= RATE_MAX_REQS:
+    if len(reqs) >= (max_reqs or RATE_MAX_REQS):
         raise HTTPException(status_code=429,
                             detail=f"Πολλές αιτήσεις. Περίμενε {RATE_WINDOW} δευτερόλεπτα.")
     reqs.append(now)
@@ -67,7 +73,7 @@ def _check_rate(ip: str):
 
 # ── Schemas ────────────────────────────────────────────────────────────────────
 class ExecuteRequest(BaseModel):
-    code:   str   = Field(..., max_length=50_000)
+    code:   str   = Field(..., max_length=MAX_CODE_LENGTH)
     inputs: List[str] = Field(default_factory=list, max_length=200)
 
 class ExecuteResponse(BaseModel):
@@ -86,7 +92,7 @@ def health():
 
 @app.post("/api/execute", response_model=ExecuteResponse)
 async def execute(req: ExecuteRequest, request: Request):
-    ip = request.client.host if request.client else "unknown"
+    ip = _client_ip(request)
     _check_rate(ip)
 
     t0 = time.perf_counter()
@@ -105,13 +111,9 @@ async def execute(req: ExecuteRequest, request: Request):
 
 @app.post("/api/validate")
 async def validate(req: ExecuteRequest, request: Request):
-    """Syntax-check only — does not execute."""
-    from interpreter.lexer import Lexer, LexerError
-    from interpreter.parser import Parser, ParseError
-
+    """Check syntax, declarations and types — does not execute."""
     try:
-        tokens = Lexer(req.code).tokenize()
-        Parser(tokens).parse()
+        compile_glossa(req.code)
         return {"valid": True, "error": None, "error_line": 0}
     except (LexerError, ParseError) as e:
         return {"valid": False, "error": e.greek_message, "error_line": e.line}
@@ -141,7 +143,7 @@ def get_exercises():
 
 class GradeRequest(BaseModel):
     exercise_id: str
-    code: str = Field(..., max_length=50_000)
+    code: str = Field(..., max_length=MAX_CODE_LENGTH)
 
 class TestResult(BaseModel):
     index: int
@@ -157,7 +159,7 @@ class GradeResponse(BaseModel):
 @app.post("/api/grade", response_model=GradeResponse)
 async def grade(req: GradeRequest, request: Request):
     """Run code against exercise test cases and return pass/fail per test."""
-    ip = request.client.host if request.client else "unknown"
+    ip = _client_ip(request)
     _check_rate(ip)
 
     # Find the exercise
@@ -226,93 +228,100 @@ async def contact(req: ContactRequest):
 
 
 # ── WebSocket interactive execution ────────────────────────────────────────────
-_ws_executor = concurrent.futures.ThreadPoolExecutor(max_workers=10)
+MAX_SESSIONS        = 100   # ταυτόχρονες εκτελέσεις· κάθε μία κρατά ένα thread
+MAX_SESSIONS_PER_IP = 40    # χωράει μια σχολική τάξη πίσω από κοινή IP
+WS_RATE_MAX_REQS    = 120   # ανά RATE_WINDOW ανά IP
+START_TIMEOUT       = 10    # δευτερόλεπτα αναμονής για το πρώτο μήνυμα
+
+_ws_executor = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_SESSIONS)
+_active_sessions: dict[str, int] = defaultdict(int)
+
+
+def _session_rejection(ip: str, code: object) -> Optional[str]:
+    """Greek reason why this run must not start, or None if it may."""
+    if not isinstance(code, str):
+        return "Μη έγκυρο αίτημα."
+    if len(code) > MAX_CODE_LENGTH:
+        return f"Ο κώδικας ξεπερνά τους {MAX_CODE_LENGTH} χαρακτήρες."
+    if (sum(_active_sessions.values()) >= MAX_SESSIONS
+            or _active_sessions.get(ip, 0) >= MAX_SESSIONS_PER_IP):
+        return "Ο διακομιστής είναι απασχολημένος. Δοκίμασε ξανά σε λίγο."
+    try:
+        _check_rate(f"ws:{ip}", WS_RATE_MAX_REQS)
+    except HTTPException as e:
+        return e.detail
+    return None
+
+
+def _line_numbers(value: object) -> set[int]:
+    return {n for n in value if type(n) is int} if isinstance(value, list) else set()
+
+
+async def _relay_commands(websocket: WebSocket, session: InteractiveSession):
+    """Forward the user's input and step commands until the client goes away."""
+    while True:
+        msg = await websocket.receive_json()
+        if msg.get("type") == "input":
+            session.provide_input(str(msg.get("value", "")))
+        elif msg.get("type") in ("step", "continue"):
+            session.resume(msg["type"] == "step", _line_numbers(msg.get("breakpoints")))
+
+
+async def _relay_events(websocket: WebSocket, events: asyncio.Queue):
+    """Send program events in order; "done" is always the last one."""
+    while True:
+        event = await events.get()
+        await websocket.send_json(event)
+        if event["type"] == "done":
+            return
+
+
+async def _run_session(websocket: WebSocket, code: str, breakpoints: set[int], stepping: bool):
+    loop   = asyncio.get_running_loop()
+    events: asyncio.Queue[dict] = asyncio.Queue()
+    session = InteractiveSession(
+        code, emit=lambda event: loop.call_soon_threadsafe(events.put_nowait, event),
+        breakpoints=breakpoints, stepping=stepping)
+
+    program = loop.run_in_executor(_ws_executor, session.run)
+    relays  = [asyncio.create_task(_relay_events(websocket, events)),
+               asyncio.create_task(_relay_commands(websocket, session))]
+    try:
+        finished, _ = await asyncio.wait(relays, return_when=asyncio.FIRST_COMPLETED)
+        for task in finished:
+            task.result()
+    finally:
+        session.cancel()
+        for task in relays:
+            task.cancel()
+        await asyncio.gather(*relays, return_exceptions=True)
+        await program   # η θέση ελευθερώνεται μόνο όταν τελειώσει το thread
+
 
 @app.websocket("/ws/execute")
 async def ws_execute(websocket: WebSocket):
     await websocket.accept()
-    loop = asyncio.get_running_loop()
-    input_queue: asyncio.Queue[str] = asyncio.Queue()
-
+    ip = _client_ip(websocket)
     try:
-        data = await websocket.receive_json()
+        data = await asyncio.wait_for(websocket.receive_json(), START_TIMEOUT)
         code = data.get("code", "")
-
-        # ── callbacks (called from interpreter thread) ─────────────────────
-        def sync_output(text: str):
-            asyncio.run_coroutine_threadsafe(
-                websocket.send_json({"type": "output", "text": text}), loop
-            )
-
-        def sync_input(line_num: int) -> str:
-            # Signal frontend that input is needed
-            asyncio.run_coroutine_threadsafe(
-                websocket.send_json({"type": "input_request", "line": line_num}), loop
-            )
-            # Block this thread until frontend sends the value
-            future = asyncio.run_coroutine_threadsafe(input_queue.get(), loop)
-            return future.result(timeout=300)
-
-        # ── run interpreter in thread ──────────────────────────────────────
-        def run_interp():
+        rejection = _session_rejection(ip, code)
+        if rejection:
+            await websocket.send_json(done_event(error=rejection))
+        else:
+            _active_sessions[ip] += 1
             try:
-                tokens  = Lexer(code).tokenize()
-                program = Parser(tokens).parse()
-                interp  = Interpreter(input_fn=sync_input, output_fn=sync_output)
-                interp.execute(program)
-                asyncio.run_coroutine_threadsafe(
-                    websocket.send_json({"type": "done", "success": True}), loop
-                )
-            except LexerError as e:
-                asyncio.run_coroutine_threadsafe(
-                    websocket.send_json({"type": "done", "success": False,
-                        "error": f"Λεξιλογικό σφάλμα (γραμμή {e.line}): {e.greek_message}",
-                        "error_line": e.line}), loop
-                )
-            except ParseError as e:
-                asyncio.run_coroutine_threadsafe(
-                    websocket.send_json({"type": "done", "success": False,
-                        "error": e.greek_message, "error_line": e.line}), loop
-                )
-            except RuntimeError_ as e:
-                asyncio.run_coroutine_threadsafe(
-                    websocket.send_json({"type": "done", "success": False,
-                        "error": e.greek_message, "error_line": e.line}), loop
-                )
-            except (StepLimitExceeded, InputExhausted) as e:
-                asyncio.run_coroutine_threadsafe(
-                    websocket.send_json({"type": "done", "success": False,
-                        "error": str(e), "error_line": 0}), loop
-                )
-            except Exception as e:
-                asyncio.run_coroutine_threadsafe(
-                    websocket.send_json({"type": "done", "success": False,
-                        "error": f"Εσωτερικό σφάλμα: {e}", "error_line": 0}), loop
-                )
-
-        future = _ws_executor.submit(run_interp)
-
-        # ── receive loop: relay input from frontend → interpreter thread ───
-        while not future.done():
-            try:
-                msg = await asyncio.wait_for(websocket.receive_json(), timeout=0.05)
-                if msg.get("type") == "input":
-                    await input_queue.put(msg.get("value", ""))
-            except asyncio.TimeoutError:
-                continue
-            except WebSocketDisconnect:
-                future.cancel()
-                break
-
-    except WebSocketDisconnect:
+                await _run_session(websocket, code, _line_numbers(data.get("breakpoints")),
+                                   data.get("stepping") is True)
+            finally:
+                _active_sessions[ip] -= 1
+                if not _active_sessions[ip]:
+                    del _active_sessions[ip]
+        await websocket.close()
+    except (WebSocketDisconnect, asyncio.TimeoutError):
         pass
     except Exception as e:
         logger.error("ws_execute error: %s", e)
-        try:
-            await websocket.send_json({"type": "done", "success": False,
-                                       "error": f"Σφάλμα: {e}", "error_line": 0})
-        except Exception:
-            pass
 
 
 # ── Bundled examples ───────────────────────────────────────────────────────────
@@ -495,7 +504,7 @@ EXAMPLES = [
 
 ΣΥΝΑΡΤΗΣΗ Dynamh(b, n): ΑΚΕΡΑΙΑ
 ΜΕΤΑΒΛΗΤΕΣ
-  ΑΚΕΡΑΙΕΣ: i, result
+  ΑΚΕΡΑΙΕΣ: b, n, i, result
 ΑΡΧΗ
   result ← 1
   ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ n

@@ -11,8 +11,17 @@ Usage:
 
 from .lexer import Lexer, LexerError
 from .parser import Parser, ParseError
+from .checker import check
 from .interpreter import Interpreter, RuntimeError_, StepLimitExceeded, InputExhausted
+from .ast_nodes import Program
 from typing import List
+
+
+def compile_glossa(source: str) -> Program:
+    """Tokenise, parse and check. Raises LexerError or ParseError."""
+    program = Parser(Lexer(source).tokenize()).parse()
+    check(program)
+    return program
 
 
 def run_glossa(source: str, inputs: List[str] | None = None) -> dict:
@@ -29,10 +38,9 @@ def run_glossa(source: str, inputs: List[str] | None = None) -> dict:
     """
     inputs = inputs or []
 
-    # ── Lex ──────────────────────────────────────────────────────────────
+    # ── Compile ───────────────────────────────────────────────────────────
     try:
-        lexer  = Lexer(source)
-        tokens = lexer.tokenize()
+        program = compile_glossa(source)
     except LexerError as e:
         return {
             "success": False,
@@ -40,11 +48,6 @@ def run_glossa(source: str, inputs: List[str] | None = None) -> dict:
             "error": f"Λεξιλογικό σφάλμα (γραμμή {e.line}): {e.greek_message}",
             "error_line": e.line,
         }
-
-    # ── Parse ─────────────────────────────────────────────────────────────
-    try:
-        parser  = Parser(tokens)
-        program = parser.parse()
     except ParseError as e:
         return {
             "success": False,

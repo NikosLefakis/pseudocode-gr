@@ -1,0 +1,108 @@
+# -*- coding: utf-8 -*-
+"""
+One interactive ΓΛΩΣΣΑ run, independent of the transport.
+
+`run()` executes in a worker thread and reports through `emit`; the other
+methods may be called from any thread. The program pauses before a line with a
+breakpoint, or before every statement while stepping, until `resume()` is called.
+"""
+
+from __future__ import annotations
+import queue
+import threading
+from typing import Callable, Iterable, Optional
+
+from interpreter import (Interpreter, LexerError, ParseError, RuntimeError_,
+                         StepLimitExceeded, compile_glossa)
+
+INPUT_TIMEOUT = 300      # δευτερόλεπτα αναμονής για κάθε ΔΙΑΒΑΣΕ ή παύση
+MAX_OUTPUT    = 50_000   # χαρακτήρες εξόδου ανά εκτέλεση
+
+
+class SessionCancelled(Exception):
+    """The client is gone, so the program must stop."""
+
+
+def done_event(error: Optional[str] = None, line: int = 0) -> dict:
+    if error is None:
+        return {"type": "done", "success": True}
+    return {"type": "done", "success": False, "error": error, "error_line": line}
+
+
+class InteractiveSession:
+    def __init__(self, code: str, emit: Callable[[dict], None],
+                 breakpoints: Iterable[int] = (), stepping: bool = False):
+        self._code      = code
+        self._emit      = emit
+        self._inputs: queue.Queue[Optional[str]] = queue.Queue()
+        self._cancelled = threading.Event()
+        self._out_chars = 0
+        self._breakpoints = frozenset(breakpoints)
+        self._stepping    = stepping
+        # Κάθε εντολή συνέχειας: (βήμα, σημεία διακοπής), ή None όταν ακυρώνεται
+        self._commands: queue.Queue[Optional[tuple[bool, frozenset[int]]]] = queue.Queue()
+        self._interpreter = Interpreter(input_fn=self._read, output_fn=self._write, trace_fn=self._trace)
+
+    def provide_input(self, value: str):
+        self._inputs.put(value)
+
+    def resume(self, stepping: bool, breakpoints: Iterable[int]):
+        self._commands.put((stepping, frozenset(breakpoints)))
+
+    def cancel(self):
+        self._cancelled.set()
+        self._inputs.put(None)   # ξυπνά το thread αν περιμένει σε ΔΙΑΒΑΣΕ
+        self._commands.put(None) # ή σε παύση
+
+    def run(self):
+        """Execute the program; the last event is always "done" unless cancelled."""
+        try:
+            program = compile_glossa(self._code)
+            self._interpreter.execute(program)
+            event = done_event()
+        except SessionCancelled:
+            return
+        except LexerError as e:
+            event = done_event(f"Λεξιλογικό σφάλμα (γραμμή {e.line}): {e.greek_message}", e.line)
+        except (ParseError, RuntimeError_) as e:
+            event = done_event(e.greek_message, e.line)
+        except StepLimitExceeded as e:
+            event = done_event(str(e))
+        except Exception as e:
+            event = done_event(f"Εσωτερικό σφάλμα: {e}")
+        self._emit({**event, **self._state()})
+
+    def _state(self) -> dict:
+        return {"scope": self._interpreter.scope(), "variables": self._interpreter.variables()}
+
+    def _read(self, line: int) -> str:
+        self._emit({"type": "input_request", "line": line})
+        try:
+            value = self._inputs.get(timeout=INPUT_TIMEOUT)
+        except queue.Empty:
+            raise RuntimeError_("Έληξε ο χρόνος αναμονής για είσοδο.", line)
+        if value is None:
+            raise SessionCancelled
+        return value
+
+    def _trace(self, line: int, check: Optional[str]):
+        if self._cancelled.is_set():
+            raise SessionCancelled
+        if not (self._stepping or line in self._breakpoints):
+            return
+        self._emit({"type": "paused", "line": line, "check": check, **self._state()})
+        try:
+            command = self._commands.get(timeout=INPUT_TIMEOUT)
+        except queue.Empty:
+            raise RuntimeError_("Έληξε ο χρόνος αναμονής σε παύση.", line)
+        if command is None:
+            raise SessionCancelled
+        self._stepping, self._breakpoints = command
+
+    def _write(self, text: str):
+        if self._cancelled.is_set():
+            raise SessionCancelled
+        self._out_chars += len(text)
+        if self._out_chars > MAX_OUTPUT:
+            raise StepLimitExceeded(f"Η έξοδος ξεπέρασε τους {MAX_OUTPUT} χαρακτήρες.")
+        self._emit({"type": "output", "text": text})

@@ -121,10 +121,11 @@ class SelectStmt(Node):
         super().__init__(line, col); self.expr=expr; self.cases=cases; self.else_body=else_body
 
 class CaseClause(Node):
-    def __init__(self, values, ranges, body, line=0, col=0):
+    def __init__(self, values, ranges, comparisons, body, line=0, col=0):
         super().__init__(line, col)
-        self.values=values
-        self.ranges=ranges
+        self.values=values            # [expr]
+        self.ranges=ranges            # [(low, high)]
+        self.comparisons=comparisons  # [(op, expr)], π.χ. ΠΕΡΙΠΤΩΣΗ < 10
         self.body=body
 
 class WriteNlStmt(Node):

@@ -66,6 +66,12 @@ class Parser:
 
     # ── Entry point ───────────────────────────────────────────────────────────
     def parse(self) -> Program:
+        try:
+            return self._parse_program()
+        except RecursionError:
+            raise self._error("Ο κώδικας έχει υπερβολικά πολλά φωλιασμένα επίπεδα")
+
+    def _parse_program(self) -> Program:
         self._skip_newlines()
         tok = self._expect(TokenType.KW_PROGRAM, "ΠΡΟΓΡΑΜΜΑ")
         name_tok = self._expect(TokenType.IDENT, "όνομα προγράμματος")
@@ -81,6 +87,12 @@ class Parser:
         if not self._check(TokenType.NEWLINE, TokenType.EOF):
             self._advance()
 
+        # Στο σχολικό βιβλίο τα υποπρογράμματα γράφονται μετά το κύριο πρόγραμμα
+        later_functions, later_procedures = self._parse_trailing_subprograms()
+        functions.extend(later_functions)
+        procedures.extend(later_procedures)
+        self._reject_duplicate_names([*functions, *procedures])
+
         return Program(
             name=name_tok.value,
             constants=constants,
@@ -91,6 +103,32 @@ class Parser:
             body=body,
             line=tok.line, col=tok.col,
         )
+
+    @staticmethod
+    def _reject_duplicate_names(subprograms: List[Node]):
+        seen = set()
+        for sub in subprograms:
+            if sub.name.upper() in seen:
+                raise ParseError(f"Το υποπρόγραμμα '{sub.name}' ορίζεται δύο φορές (γραμμή {sub.line})",
+                                 sub.line, sub.col)
+            seen.add(sub.name.upper())
+
+    def _parse_trailing_subprograms(self) -> Tuple[List[FunctionDef], List[ProcedureDef]]:
+        functions:  List[FunctionDef]  = []
+        procedures: List[ProcedureDef] = []
+        self._skip_newlines()
+        while not self._check(TokenType.EOF):
+            if self._check(TokenType.KW_FUNCTION):
+                functions.append(self._parse_function())
+            elif self._check(TokenType.KW_PROCEDURE):
+                procedures.append(self._parse_procedure())
+            else:
+                tok = self._peek()
+                raise self._error(
+                    f"Μη αναμενόμενο '{tok.value}' μετά το ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ (γραμμή {tok.line}): "
+                    "επιτρέπονται μόνο ΣΥΝΑΡΤΗΣΗ ή ΔΙΑΔΙΚΑΣΙΑ")
+            self._skip_newlines()
+        return functions, procedures
 
     # ── Declaration sections ───────────────────────────────────────────────────
     def _parse_decl_sections(self):
@@ -109,12 +147,12 @@ class Parser:
             elif self._check(TokenType.KW_VARIABLES):
                 self._advance()
                 self._skip_newlines()
-                v, a = self._parse_variables()
+                v, a = self._parse_variables(constants)
                 variables.extend(v); arrays.extend(a)
             elif self._check(TokenType.KW_ARRAYS):
                 self._advance()
                 self._skip_newlines()
-                arrays.extend(self._parse_arrays())
+                arrays.extend(self._parse_arrays(constants))
             elif self._check(TokenType.KW_FUNCTION):
                 functions.append(self._parse_function())
                 self._skip_newlines()
@@ -159,7 +197,7 @@ class Parser:
             self._skip_newlines()
         return decls
 
-    def _parse_variables(self) -> Tuple[List[VarDecl], List[ArrayDecl]]:
+    def _parse_variables(self, constants: List[ConstDecl]) -> Tuple[List[VarDecl], List[ArrayDecl]]:
         """Returns (var_decls, inline_array_decls).
         Handles inline arrays: ΑΚΕΡΑΙΕΣ: i, arr[100], j
         """
@@ -182,14 +220,7 @@ class Parser:
                 if self._check(TokenType.LBRACKET):
                     # Inline array declaration: name[d1, d2, ...]
                     self._advance()
-                    dims = [self._expect(TokenType.INTEGER, "μέγεθος διάστασης").value]
-                    while self._match(TokenType.COMMA):
-                        # peek: if next is INTEGER it's another dim, else stop
-                        if self._check(TokenType.INTEGER):
-                            dims.append(self._advance().value)
-                        else:
-                            break
-                    self._expect(TokenType.RBRACKET, "]")
+                    dims = self._parse_dimensions(constants)
                     arr_decls.append(ArrayDecl(name=name_tok.value, dims=dims,
                                                var_type=var_type,
                                                line=name_tok.line, col=name_tok.col))
@@ -203,7 +234,27 @@ class Parser:
             self._skip_newlines()
         return var_decls, arr_decls
 
-    def _parse_arrays(self) -> List[ArrayDecl]:
+    def _parse_dimensions(self, constants: List[ConstDecl]) -> List[int]:
+        """Array sizes up to the closing bracket: numbers or integer constants."""
+        sizes = {c.name.upper(): c.value for c in constants}
+        dims = []
+        while True:
+            tok = self._peek()
+            if self._match(TokenType.INTEGER):
+                size = tok.value
+            else:
+                self._expect(TokenType.IDENT, "μέγεθος διάστασης")
+                size = sizes.get(tok.value.upper())
+            if type(size) is not int or size < 1:
+                raise ParseError(f"Το μέγεθος πίνακα '{tok.value}' πρέπει να είναι θετικός ακέραιος "
+                                 "ή ακέραια σταθερά από τις ΣΤΑΘΕΡΕΣ", tok.line, tok.col)
+            dims.append(size)
+            if not self._match(TokenType.COMMA):
+                break
+        self._expect(TokenType.RBRACKET, "]")
+        return dims
+
+    def _parse_arrays(self, constants: List[ConstDecl]) -> List[ArrayDecl]:
         decls = []
         TYPE_MAP = {
             TokenType.KW_TYPE_INT:  'INT',
@@ -215,10 +266,7 @@ class Parser:
             tok  = self._advance()
             name = tok.value
             self._expect(TokenType.LBRACKET, "[")
-            dims = [self._expect(TokenType.INTEGER, "μέγεθος διάστασης").value]
-            while self._match(TokenType.COMMA):
-                dims.append(self._expect(TokenType.INTEGER, "μέγεθος διάστασης").value)
-            self._expect(TokenType.RBRACKET, "]")
+            dims = self._parse_dimensions(constants)
             self._expect(TokenType.COLON, ":")
             if not self._check(*TYPE_MAP.keys()):
                 raise self._error("Αναμενόταν τύπος πίνακα")
@@ -260,11 +308,11 @@ class Parser:
                 constants.extend(self._parse_constants())
             elif self._check(TokenType.KW_VARIABLES):
                 self._advance(); self._skip_newlines()
-                v, a = self._parse_variables()
+                v, a = self._parse_variables(constants)
                 variables.extend(v); arrays.extend(a)
             elif self._check(TokenType.KW_ARRAYS):
                 self._advance(); self._skip_newlines()
-                arrays.extend(self._parse_arrays())
+                arrays.extend(self._parse_arrays(constants))
             else:
                 break
         return constants, variables, arrays
@@ -297,7 +345,10 @@ class Parser:
     def _parse_procedure(self) -> ProcedureDef:
         tok = self._expect(TokenType.KW_PROCEDURE, "ΔΙΑΔΙΚΑΣΙΑ")
         name = self._expect(TokenType.IDENT, "όνομα διαδικασίας").value
-        params = self._parse_params()
+        params = self._parse_params() if self._check(TokenType.LPAREN) else []
+        # Στη ΓΛΩΣΣΑ οι διαδικασίες επιστρέφουν τιμές μέσω των παραμέτρων τους
+        for param in params:
+            param.by_ref = True
         self._skip_newlines()
         constants, variables, arrays = self._parse_subprogram_body()
         self._expect(TokenType.KW_BEGIN, "ΑΡΧΗ")
@@ -389,6 +440,8 @@ class Parser:
 
     def _parse_write(self) -> WriteStmt:
         tok = self._advance()   # consume ΓΡΑΨΕ
+        if self._check(TokenType.NEWLINE, TokenType.EOF):
+            return WriteStmt(values=[], line=tok.line, col=tok.col)   # κενή γραμμή
         values = [self._parse_expr()]
         while self._match(TokenType.COMMA):
             values.append(self._parse_expr())
@@ -447,67 +500,35 @@ class Parser:
             if self._check(TokenType.KW_ELSE):
                 # ΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ
                 self._advance()
-                self._expect(TokenType.COLON, ":")
+                self._match(TokenType.COLON)   # προαιρετική· στο σχολικό βιβλίο δεν υπάρχει
                 self._skip_newlines()
                 else_body = self._parse_statement_list(TokenType.KW_CASE, TokenType.KW_END_SELECT)
             else:
-                values, ranges = self._parse_case_values()
-                self._expect(TokenType.COLON, ":")
+                values, ranges, comparisons = self._parse_case_values()
+                self._match(TokenType.COLON)
                 self._skip_newlines()
                 body = self._parse_statement_list(TokenType.KW_CASE, TokenType.KW_END_SELECT)
-                cases.append(CaseClause(values=values, ranges=ranges, body=body,
+                cases.append(CaseClause(values=values, ranges=ranges, comparisons=comparisons, body=body,
                                         line=case_tok.line, col=case_tok.col))
         self._expect(TokenType.KW_END_SELECT, "ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ")
         return SelectStmt(expr=expr, cases=cases, else_body=else_body,
                           line=tok.line, col=tok.col)
 
-    def _parse_case_values(self) -> Tuple[list, list]:
-        """Parse comma-separated list of literal values and a..b ranges."""
-        values = []
-        ranges = []
+    def _parse_case_values(self) -> Tuple[list, list, list]:
+        """Comma-separated values (5), ranges (1..9) and comparisons (< 10)."""
+        values, ranges, comparisons = [], [], []
         while True:
-            # Parse a literal value (possibly negative)
-            tok = self._peek()
-            neg = False
-            if tok.type == TokenType.MINUS:
-                self._advance(); neg = True; tok = self._peek()
-            if tok.type == TokenType.INTEGER:
-                v = self._advance().value
-                if neg: v = -v
-            elif tok.type == TokenType.REAL:
-                v = self._advance().value
-                if neg: v = -v
-            elif tok.type == TokenType.STRING and not neg:
-                v = self._advance().value
-            elif tok.type == TokenType.BOOL_TRUE and not neg:
-                self._advance(); v = True
-            elif tok.type == TokenType.BOOL_FALSE and not neg:
-                self._advance(); v = False
+            if self._check(*self._CMP_OPS):
+                op = self._CMP_OPS[self._advance().type]
+                comparisons.append((op, self._parse_add()))
             else:
-                if neg:
-                    raise self._error("Αναμενόταν αριθμός μετά το '-'")
-                break
-            # Check if this is a range: v..v2
-            if self._check(TokenType.DOTDOT):
-                self._advance()
-                neg2 = False
-                if self._check(TokenType.MINUS):
-                    self._advance(); neg2 = True
-                tok2 = self._peek()
-                if tok2.type == TokenType.INTEGER:
-                    v2 = self._advance().value
-                    if neg2: v2 = -v2
-                elif tok2.type == TokenType.REAL:
-                    v2 = self._advance().value
-                    if neg2: v2 = -v2
+                value = self._parse_add()
+                if self._match(TokenType.DOTDOT):
+                    ranges.append((value, self._parse_add()))
                 else:
-                    raise self._error("Αναμενόταν αριθμός μετά το '..'")
-                ranges.append((v, v2))
-            else:
-                values.append(v)
+                    values.append(value)
             if not self._match(TokenType.COMMA):
-                break
-        return values, ranges
+                return values, ranges, comparisons
 
     def _parse_for(self) -> ForStmt:
         tok = self._advance()   # ΓΙΑ
@@ -557,7 +578,7 @@ class Parser:
     def _parse_call(self) -> CallStmt:
         tok = self._advance()   # ΚΑΛΕΣΕ
         name_tok = self._expect(TokenType.IDENT, "όνομα διαδικασίας")
-        args = self._parse_arg_list()
+        args = self._parse_arg_list() if self._check(TokenType.LPAREN) else []
         return CallStmt(name=name_tok.value, args=args, line=tok.line, col=tok.col)
 
     def _parse_assign_or_call(self) -> Node:
@@ -679,7 +700,7 @@ class Parser:
         return left
 
     def _parse_mul(self) -> Node:
-        left = self._parse_power()
+        left = self._parse_unary()
         while self._check(TokenType.MULTIPLY, TokenType.DIVIDE, TokenType.KW_DIV, TokenType.KW_MOD):
             tok = self._advance()
             op_map = {
@@ -688,17 +709,9 @@ class Parser:
                 TokenType.KW_DIV:   'DIV',
                 TokenType.KW_MOD:   'MOD',
             }
-            right = self._parse_power()
+            right = self._parse_unary()
             left = BinOp(op=op_map[tok.type], left=left, right=right, line=tok.line, col=tok.col)
         return left
-
-    def _parse_power(self) -> Node:
-        base = self._parse_unary()
-        if self._check(TokenType.POWER):
-            tok = self._advance()
-            exp = self._parse_power()
-            return BinOp(op='^', left=base, right=exp, line=tok.line, col=tok.col)
-        return base
 
     def _parse_unary(self) -> Node:
         if self._check(TokenType.MINUS):
@@ -708,7 +721,16 @@ class Parser:
         if self._check(TokenType.PLUS):
             self._advance()
             return self._parse_unary()
-        return self._parse_primary()
+        return self._parse_power()
+
+    def _parse_power(self) -> Node:
+        """Binds tighter than the unary minus: -2^2 is -(2^2)."""
+        base = self._parse_primary()
+        if self._check(TokenType.POWER):
+            tok = self._advance()
+            exp = self._parse_unary()
+            return BinOp(op='^', left=base, right=exp, line=tok.line, col=tok.col)
+        return base
 
     def _parse_primary(self) -> Node:
         tok = self._peek()
@@ -744,4 +766,6 @@ class Parser:
                 return FuncCall(name=name, args=args, line=name_tok.line, col=name_tok.col)
             return VarRef(name=name, line=name_tok.line, col=name_tok.col)
 
+        if tok.type in (TokenType.NEWLINE, TokenType.EOF):
+            raise self._error(f"Η εντολή στη γραμμή {tok.line} δεν είναι ολοκληρωμένη")
         raise self._error(f"Μη αναμενόμενο σύμβολο: '{tok.value}' στη γραμμή {tok.line}")

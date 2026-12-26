@@ -14,9 +14,11 @@ Execution model:
 from __future__ import annotations
 import math
 import random
+import sys
 from typing import Any, Dict, List, Optional, Tuple
 
 from .ast_nodes import *
+from .checker import TYPE_NAMES
 from .lexer import LexerError
 from .parser import ParseError
 
@@ -44,6 +46,24 @@ class StepLimitExceeded(Exception):
 MAX_STEPS     = 200_000   # guard against infinite loops
 MAX_OUTPUT    = 5_000     # characters; truncate beyond this
 
+# Το MAX_STEPS μετρά πράξεις, όχι το κόστος τους: μία μόνο πράξη (9^9^9) ή λίγοι
+# διπλασιασμοί (s ← s & s) θα πάγωναν τον server, γι' αυτό περιορίζεται και το μέγεθος.
+MAX_INT_BITS    = 10_000    # ≈3.000 ψηφία
+MAX_STRING      = 10_000    # χαρακτήρες
+MAX_ARRAY_CELLS = 100_000
+MAX_DIMENSIONS  = 4         # κάθε διάσταση πολλαπλασιάζει τις εσωτερικές λίστες
+MAX_SHOWN_INPUT = 40        # χαρακτήρες της εισόδου μέσα σε μήνυμα λάθους
+MAX_SHOWN_VALUE = 200       # χαρακτήρες μιας τιμής στον πίνακα μεταβλητών
+MAX_SHOWN_CELLS = 30        # στοιχεία ανά διάσταση στον πίνακα μεταβλητών
+CELLS_PER_STEP  = 100       # κόστος δημιουργίας πινάκων και κειμένων σε βήματα
+MAX_CALL_DEPTH  = 1_000     # φωλιασμένες κλήσεις υποπρογραμμάτων
+
+# Κάθε κλήση υποπρογράμματος στη ΓΛΩΣΣΑ θέλει περίπου 10 κλήσεις της Python
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 20 * MAX_CALL_DEPTH))
+
+TRIG_DECIMALS  = 12
+ARITHMETIC_OPS = {'+', '-', '*', '/', 'DIV', 'MOD', '^'}
+
 
 # ─── Built-in functions ───────────────────────────────────────────────────────
 def _coerce_num(args, n_expected, fname, idx=0):
@@ -66,15 +86,20 @@ def _safe_log(args):
         raise RuntimeError_(f"Λογάριθμος μη θετικού αριθμού: ΛΟΓ({x})")
     return math.log(x)
 
+def _trig(function, degrees):
+    """Οι γωνίες στη ΓΛΩΣΣΑ δίνονται σε μοίρες. Η στρογγυλοποίηση κρύβει το σφάλμα
+    του π, ώστε ΗΜ(30) = 0.5 και ΣΥΝ(90) = 0."""
+    return round(function(math.radians(degrees)), TRIG_DECIMALS)
+
 def _safe_tan(args):
     x = _coerce_num(args, 1, "ΕΦ")
-    if abs(math.cos(x)) < 1e-12:
+    if _trig(math.cos, x) == 0:
         raise RuntimeError_(f"Ο εφαπτόμενος δεν ορίζεται για αυτή την τιμή: ΕΦ({x})")
-    return math.tan(x)
+    return _trig(math.tan, x)
 
 BUILTINS: Dict[str, callable] = {
-    # Α_Τ(x) → integer absolute value
-    "Α_Τ":       lambda args: int(abs(_coerce_num(args, 1, "Α_Τ"))),
+    # Α_Τ(x) → absolute value
+    "Α_Τ":       lambda args: abs(_coerce_num(args, 1, "Α_Τ")),
     # Τ_Α(x) → convert to real
     "Τ_Α":       lambda args: float(_coerce_num(args, 1, "Τ_Α")),
     # ΑΠΟ_Τ(x, n) → round x to n decimals
@@ -83,8 +108,8 @@ BUILTINS: Dict[str, callable] = {
     # ΤΥΧΑΙΟΣ(n) → random int in [0, n-1]
     "ΤΥΧΑΙΟΣ":   lambda args: random.randint(0, int(_coerce_num(args, 1, "ΤΥΧΑΙΟΣ")) - 1),
     # Trig (with domain checks)
-    "ΗΜ":        lambda args: math.sin(_coerce_num(args, 1, "ΗΜ")),
-    "ΣΥΝ":       lambda args: math.cos(_coerce_num(args, 1, "ΣΥΝ")),
+    "ΗΜ":        lambda args: _trig(math.sin, _coerce_num(args, 1, "ΗΜ")),
+    "ΣΥΝ":       lambda args: _trig(math.cos, _coerce_num(args, 1, "ΣΥΝ")),
     "ΕΦ":        _safe_tan,
     # Square root (with domain check) — both names used in textbooks
     "ΑΡΣ":       _safe_sqrt,
@@ -106,47 +131,68 @@ BUILTINS: Dict[str, callable] = {
 
 
 # ─── Environment ──────────────────────────────────────────────────────────────
+class _Unset:
+    """Marks a declared variable that has not been given a value yet."""
+
+UNSET = _Unset()
+
+
 class Environment:
-    def __init__(self, parent: Optional['Environment'] = None):
+    """Variables of the main program or of one subprogram call. ΓΛΩΣΣΑ has no
+    global variables, so environments are not linked to each other."""
+
+    def __init__(self, scope: str = ''):
+        self.scope = scope                   # όνομα υποπρογράμματος, κενό στο κύριο πρόγραμμα
         self._store: Dict[str, Any] = {}
-        self._parent = parent
+        self._types: Dict[str, str] = {}
+        self._constants: set[str] = set()
+        self._names: Dict[str, str] = {}     # όπως τα έγραψε ο μαθητής
+
+    def declare(self, name: str, var_type: str, value: Any = UNSET):
+        self._store[name.upper()] = value
+        self._types[name.upper()] = var_type
+        self._names[name.upper()] = name
+
+    def set_constant(self, name: str, value: Any):
+        self._store[name.upper()] = value
+        self._constants.add(name.upper())
+        self._names[name.upper()] = name
+
+    def is_constant(self, name: str) -> bool:
+        return name.upper() in self._constants
+
+    def type_of(self, name: str) -> str:
+        return self._types[name.upper()]
+
+    def names(self) -> List[str]:
+        return list(self._names.values())
+
+    def raw(self, name: str) -> Any:
+        """The stored value, or UNSET."""
+        return self._store[name.upper()]
 
     def get(self, name: str, line: int = 0) -> Any:
-        upper = name.upper()
-        if upper in self._store:
-            return self._store[upper]
-        if self._parent:
-            return self._parent.get(name, line)
-        raise RuntimeError_(f"Μη δηλωμένη μεταβλητή: '{name}'", line)
+        value = self.raw(name)
+        if value is UNSET:
+            raise RuntimeError_(f"Η μεταβλητή '{name}' χρησιμοποιείται πριν πάρει τιμή", line)
+        return value
 
     def set(self, name: str, value: Any):
         self._store[name.upper()] = value
 
-    def set_local(self, name: str, value: Any):
-        self._store[name.upper()] = value
-
-    def update(self, name: str, value: Any, line: int = 0):
-        """Assign to nearest scope that owns name."""
-        upper = name.upper()
-        if upper in self._store:
-            self._store[upper] = value
-            return
-        if self._parent:
-            self._parent.update(name, value, line)
-            return
-        # Auto-declare in global scope if not found (relaxed rule)
-        self._store[upper] = value
-
 
 # ─── Interpreter ─────────────────────────────────────────────────────────────
 class Interpreter:
-    def __init__(self, inputs: List[str] = None, input_fn=None, output_fn=None):
+    def __init__(self, inputs: List[str] = None, input_fn=None, output_fn=None, trace_fn=None):
         self._inputs   = list(inputs or [])  # fallback pre-supplied list
         self._in_idx   = 0
         self._input_fn = input_fn            # callable(line_num) -> str, blocking
         self._output_fn= output_fn           # callable(text) -> None, streaming
+        self._trace_fn = trace_fn            # callable(line, check) -> None, πριν από κάθε εντολή
+        self._env      = Environment()       # εκεί όπου βρίσκεται τώρα η εκτέλεση
         self._output   : List[str] = []
         self._steps    = 0
+        self._depth    = 0
         self._functions: Dict[str, FunctionDef]  = {}
         self._procedures: Dict[str, ProcedureDef] = {}
 
@@ -159,33 +205,74 @@ class Interpreter:
         for p in program.procedures:
             self._procedures[p.name.upper()] = p
 
-        env = Environment()
+        env = self._env = Environment()
 
         # Constants
         for c in program.constants:
-            env.set(c.name, c.value)
+            env.set_constant(c.name, c.value)
 
-        # Declare variables (initialise to sensible defaults)
+        # Declare variables (without a value until the program gives one)
         for vd in program.variables:
             for name in vd.names:
-                env.set(name, self._default(vd.var_type))
+                env.declare(name, vd.var_type)
 
         # Declare arrays
         for ad in program.arrays:
-            env.set(ad.name, self._make_array(ad.dims, ad.var_type))
+            env.declare(ad.name, ad.var_type, self._make_array(ad.dims))
 
         # Execute body
-        self._run_block(program.body, env)
+        try:
+            self._run_block(program.body, env)
+        except RecursionError:
+            raise RuntimeError_("Υπερβολικά βαθιά αναδρομή ή υπερβολικά σύνθετη έκφραση")
 
+        self._env = env
         return ''.join(self._output)
+
+    def variables(self) -> List[dict]:
+        """Names, types and values where the execution is now, ready to be shown."""
+        return [self._describe(name) for name in self._env.names()]
+
+    def scope(self) -> str:
+        return self._env.scope
+
+    def _describe(self, name: str) -> dict:
+        value = self._env.raw(name)
+        shown = {"name": name, "type": None if self._env.is_constant(name) else self._env.type_of(name)}
+        if not isinstance(value, list):
+            return {**shown, "value": self._shown_value(value)}
+        dims, row = [], value
+        while isinstance(row, list):
+            dims.append(len(row))
+            row = row[0]
+        return {**shown, "dims": dims, "cells": self._shown_cells(value) if len(dims) <= 2 else None}
+
+    def _shown_cells(self, value: Any) -> Any:
+        if isinstance(value, list):
+            return [self._shown_cells(item) for item in value[:MAX_SHOWN_CELLS]]
+        return self._shown_value(value)
+
+    def _shown_value(self, value: Any) -> Optional[str]:
+        if value is UNSET:
+            return None
+        text = self._to_str(value)
+        return text if len(text) <= MAX_SHOWN_VALUE else text[:MAX_SHOWN_VALUE] + '…'
 
     # ── Block execution ───────────────────────────────────────────────────
     def _run_block(self, stmts: List[Node], env: Environment):
         for stmt in stmts:
             self._run_stmt(stmt, env)
 
+    def _trace(self, line: int, env: Environment, check: Optional[str] = None):
+        self._env = env
+        if self._trace_fn:
+            self._trace_fn(line, check)
+
     def _run_stmt(self, node: Node, env: Environment):
         self._tick()
+        # Οι ΓΙΑ και ΟΣΟ σταματούν σε κάθε έλεγχο της συνθήκης τους, όχι μόνο στην είσοδο
+        if not isinstance(node, (ForStmt, WhileStmt)):
+            self._trace(node.line, env)
 
         if isinstance(node, AssignStmt):
             val = self._eval(node.value, env)
@@ -194,7 +281,7 @@ class Interpreter:
         elif isinstance(node, ReadStmt):
             for target in node.targets:
                 raw = self._next_input(node.line)
-                val = self._parse_input(raw, node.line)
+                val = self._parse_input(raw, target, env.type_of(target.name))
                 self._assign(target, val, env)
 
         elif isinstance(node, WriteStmt):
@@ -215,23 +302,9 @@ class Interpreter:
 
         elif isinstance(node, SelectStmt):
             val = self._eval(node.expr, env)
-            matched = False
-            for clause in node.cases:
-                if not matched:
-                    # Check plain values
-                    for cv in clause.values:
-                        if val == cv:
-                            matched = True; break
-                    # Check ranges
-                    if not matched:
-                        for (lo, hi) in clause.ranges:
-                            if lo <= val <= hi:
-                                matched = True; break
-                if matched:
-                    self._run_block(clause.body, env)
-                    break
-            if not matched and node.else_body:
-                self._run_block(node.else_body, env)
+            chosen = next((c.body for c in node.cases if self._case_matches(c, val, env)),
+                          node.else_body)
+            self._run_block(chosen, env)
 
         elif isinstance(node, IfStmt):
             cond = self._eval(node.condition, env)
@@ -248,17 +321,19 @@ class Interpreter:
                 raise RuntimeError_(f"Το βήμα του βρόχου ΓΙΑ πρέπει να είναι αριθμός", node.line)
             if step == 0:
                 raise RuntimeError_("Το βήμα του βρόχου ΓΙΑ δεν μπορεί να είναι 0", node.line)
-            val = start
-            env.set(node.var, val)
-            while (step > 0 and val <= end) or (step < 0 and val >= end):
+            counter = VarRef(name=node.var, line=node.line, col=node.col)
+            self._assign(counter, start, env)
+            # Ο μετρητής κρατά και την τιμή που τερμάτισε τον βρόχο (1..3 → 4)
+            while self._for_continues(node, end, step, env):
                 self._tick()
-                env.set(node.var, val)
                 self._run_block(node.body, env)
-                val = env.get(node.var) + step
-            env.set(node.var, val - step)   # leave at last iterated value
+                self._assign(counter, env.get(node.var) + step, env)
 
         elif isinstance(node, WhileStmt):
-            while self._to_bool(self._eval(node.condition, env), node.line):
+            while True:
+                self._trace(node.line, env)
+                if not self._to_bool(self._eval(node.condition, env), node.line):
+                    break
                 self._tick()
                 self._run_block(node.body, env)
 
@@ -266,6 +341,7 @@ class Interpreter:
             while True:
                 self._tick()
                 self._run_block(node.body, env)
+                self._trace(node.condition.line, env)
                 if self._to_bool(self._eval(node.condition, env), node.line):
                     break
 
@@ -278,6 +354,17 @@ class Interpreter:
 
         else:
             pass   # unknown node — skip silently
+
+    def _for_continues(self, node: ForStmt, end: Any, step: Any, env: Environment) -> bool:
+        value = env.get(node.var)
+        op = '<=' if step > 0 else '>='
+        self._trace(node.line, env, f"{self._to_str(value)} {op} {self._to_str(end)}")
+        return value <= end if step > 0 else value >= end
+
+    def _case_matches(self, case: CaseClause, value: Any, env: Environment) -> bool:
+        return (any(value == self._eval(v, env) for v in case.values)
+                or any(self._eval(low, env) <= value <= self._eval(high, env) for low, high in case.ranges)
+                or any(self._compare(op, value, self._eval(v, env), case.line) for op, v in case.comparisons))
 
     # ── Expression evaluation ─────────────────────────────────────────────
     def _eval(self, node: Node, env: Environment) -> Any:
@@ -292,9 +379,11 @@ class Interpreter:
             return env.get(node.name, node.line)
 
         if isinstance(node, ArrayRef):
-            arr  = env.get(node.name, node.line)
-            idxs = [int(self._eval(i, env)) for i in node.indices]
-            return self._array_get(arr, idxs, node.name, node.line)
+            row, position = self._array_cell(node, env)
+            if row[position] is UNSET:
+                shown = ','.join(str(self._eval(i, env)) for i in node.indices)
+                raise RuntimeError_(f"Το στοιχείο {node.name}[{shown}] χρησιμοποιείται πριν πάρει τιμή", node.line)
+            return row[position]
 
         if isinstance(node, UnaryOp):
             v = self._eval(node.operand, env)
@@ -333,37 +422,17 @@ class Interpreter:
 
         # String concatenation
         if op == '&':
-            return self._to_str(left) + self._to_str(right)
+            return self._concat(left, right, node.line)
 
-        # Arithmetic
-        if op == '+':
-            if isinstance(left, str) or isinstance(right, str):
-                return self._to_str(left) + self._to_str(right)
-            return self._num(left, node.line) + self._num(right, node.line)
-        if op == '-':
-            return self._num(left, node.line) - self._num(right, node.line)
-        if op == '*':
-            return self._num(left, node.line) * self._num(right, node.line)
-        if op == '/':
-            r = self._num(right, node.line)
-            if r == 0:
-                raise RuntimeError_("Διαίρεση με μηδέν", node.line)
-            result = self._num(left, node.line) / r
-            return result
-        if op == 'DIV':
-            r = self._num(right, node.line)
-            if r == 0:
-                raise RuntimeError_("Διαίρεση με μηδέν (DIV)", node.line)
-            return int(self._num(left, node.line)) // int(r)
-        if op == 'MOD':
-            r = self._num(right, node.line)
-            if r == 0:
-                raise RuntimeError_("Διαίρεση με μηδέν (MOD)", node.line)
-            return int(self._num(left, node.line)) % int(r)
-        if op == '^':
-            return self._num(left, node.line) ** self._num(right, node.line)
+        if op == '+' and (isinstance(left, str) or isinstance(right, str)):
+            return self._concat(left, right, node.line)
+        if op in ARITHMETIC_OPS:
+            return self._arithmetic(op, self._num(left, node.line), self._num(right, node.line), node.line)
 
-        # Comparison
+        return self._compare(op, left, right, node.line)
+
+    @staticmethod
+    def _compare(op: str, left: Any, right: Any, line: int) -> bool:
         if op == '=':
             return left == right
         if op == '<>':
@@ -375,9 +444,58 @@ class Interpreter:
                 if op == '<=': return left <= right
                 if op == '>=': return left >= right
             except TypeError:
-                raise RuntimeError_(f"Δεν μπορεί να συγκριθεί '{left}' με '{right}'", node.line)
+                raise RuntimeError_(f"Δεν μπορεί να συγκριθεί '{left}' με '{right}'", line)
 
-        raise RuntimeError_(f"Άγνωστος τελεστής: '{op}'", node.line)
+        raise RuntimeError_(f"Άγνωστος τελεστής: '{op}'", line)
+
+    def _arithmetic(self, op: str, left, right, line: int):
+        if op in ('/', 'DIV', 'MOD') and right == 0:
+            suffix = '' if op == '/' else f' ({op})'
+            raise RuntimeError_(f"Διαίρεση με μηδέν{suffix}", line)
+        if op in ('DIV', 'MOD'):
+            if left != int(left) or right != int(right):
+                raise RuntimeError_(f"Ο τελεστής {op} δέχεται μόνο ακέραιους αριθμούς", line)
+            left, right = int(left), int(right)
+        if op == '^':
+            self._check_power(left, right, line)
+
+        try:
+            if   op == '+':   result = left + right
+            elif op == '-':   result = left - right
+            elif op == '*':   result = left * right
+            elif op == '/':   result = left / right
+            elif op == 'DIV': result = left // right
+            elif op == 'MOD': result = left % right
+            else:             result = left ** right
+        except OverflowError:
+            raise self._too_large(line)
+
+        too_large = (result.bit_length() > MAX_INT_BITS if isinstance(result, int)
+                     else not math.isfinite(result))
+        if too_large:
+            raise self._too_large(line)
+        return result
+
+    def _check_power(self, base, exponent, line: int):
+        """Reject powers that are undefined, or too large to even compute."""
+        if base == 0 and exponent < 0:
+            raise RuntimeError_("Το 0 δεν υψώνεται σε αρνητική δύναμη", line)
+        if base < 0 and exponent != int(exponent):
+            raise RuntimeError_("Αρνητικός αριθμός δεν υψώνεται σε μη ακέραια δύναμη", line)
+        if (isinstance(base, int) and isinstance(exponent, int) and abs(base) > 1
+                and abs(exponent) * (base.bit_length() - 1) > MAX_INT_BITS):
+            raise self._too_large(line)
+
+    @staticmethod
+    def _too_large(line: int) -> RuntimeError_:
+        return RuntimeError_("Ο αριθμός που προκύπτει είναι πολύ μεγάλος", line)
+
+    def _concat(self, left, right, line: int) -> str:
+        result = self._to_str(left) + self._to_str(right)
+        if len(result) > MAX_STRING:
+            raise RuntimeError_(f"Το κείμενο ξεπέρασε τους {MAX_STRING} χαρακτήρες", line)
+        self._tick(len(result) // CELLS_PER_STEP)
+        return result
 
     # ── Subprogram calls ──────────────────────────────────────────────────
     def _call_function(self, name: str, arg_nodes: List[Node], env: Environment, line: int) -> Any:
@@ -389,7 +507,7 @@ class Interpreter:
             try:
                 return BUILTINS[upper](args)
             except RuntimeError_ as e:
-                raise
+                raise RuntimeError_(e.greek_message, line)
             except Exception as e:
                 raise RuntimeError_(f"Σφάλμα στη συνάρτηση {name}: {e}", line)
 
@@ -397,32 +515,21 @@ class Interpreter:
         if upper not in self._functions:
             raise RuntimeError_(f"Άγνωστη συνάρτηση: '{name}'", line)
         func = self._functions[upper]
-        child_env = Environment(parent=env)
-
-        # Bind parameters
-        args = [self._eval(a, env) for a in arg_nodes]
-        for param, val in zip(func.params, args):
-            child_env.set_local(param.name, val)
-
-        # Initialise locals
-        for c in func.constants:
-            child_env.set_local(c.name, c.value)
-        for vd in func.variables:
-            for n in vd.names:
-                child_env.set_local(n, self._default(vd.var_type))
-        for ad in func.arrays:
-            child_env.set_local(ad.name, self._make_array(ad.dims, ad.var_type))
-
-        # Initialise return-value slot to function name
-        child_env.set_local(func.name, self._default(func.ret_type))
+        # Οι συναρτήσεις δεν αλλάζουν τα ορίσματά τους, άρα δουλεύουν σε αντίγραφα των πινάκων
+        args = [self._copy(self._argument(a, env)) for a in arg_nodes]
+        child_env = self._make_subprogram_env(func, args)
+        child_env.declare(func.name, func.ret_type)   # εδώ γράφεται το αποτέλεσμα
 
         try:
-            self._run_block(func.body, child_env)
+            self._run_subprogram(func, child_env, line)
         except ReturnSignal as rs:
-            return rs.value
+            if rs.value is not None:
+                return rs.value
 
-        # Return value stored in function-name variable
-        return child_env.get(func.name, line)
+        if child_env.raw(func.name) is UNSET:
+            raise RuntimeError_(f"Η συνάρτηση '{func.name}' τελείωσε χωρίς να πάρει τιμή "
+                                f"(λείπει το {func.name} ← ...)", line)
+        return child_env.get(func.name)
 
     def _call_procedure(self, name: str, arg_nodes: List[Node], env: Environment, line: int):
         upper = name.upper()
@@ -431,76 +538,115 @@ class Interpreter:
         if upper not in self._procedures:
             raise RuntimeError_(f"Άγνωστη διαδικασία: '{name}'", line)
         proc = self._procedures[upper]
-        child_env = Environment(parent=env)
-
-        args = [self._eval(a, env) for a in arg_nodes]
-        for param, val in zip(proc.params, args):
-            child_env.set_local(param.name, val)
-
-        for c in proc.constants:
-            child_env.set_local(c.name, c.value)
-        for vd in proc.variables:
-            for n in vd.names:
-                child_env.set_local(n, self._default(vd.var_type))
-        for ad in proc.arrays:
-            child_env.set_local(ad.name, self._make_array(ad.dims, ad.var_type))
+        targets = [self._resolve_reference(a, env) for a in arg_nodes]
+        args = [self._argument(a, env, may_be_unset=True) for a in targets]
+        child_env = self._make_subprogram_env(proc, args)
 
         try:
-            self._run_block(proc.body, child_env)
+            self._run_subprogram(proc, child_env, line)
         except ReturnSignal:
             pass
 
-        # Write-back by-ref params (simplified: all params written back if names match)
-        for param, arg_node in zip(proc.params, arg_nodes):
-            if param.by_ref and isinstance(arg_node, VarRef):
-                env.update(arg_node.name, child_env.get(param.name))
+        for param, target in zip(proc.params, targets):
+            if param.by_ref and self._is_assignable(target, env):
+                self._assign(target, child_env.raw(param.name), env)
+
+    def _run_subprogram(self, sub: Node, env: Environment, line: int):
+        if self._depth >= MAX_CALL_DEPTH:
+            raise RuntimeError_(
+                f"Υπερβολικά βαθιά αναδρομή στο '{sub.name}' (πάνω από {MAX_CALL_DEPTH} κλήσεις). "
+                "Μήπως λείπει η συνθήκη τερματισμού;", line)
+        self._depth += 1
+        try:
+            self._run_block(sub.body, env)
+        finally:
+            self._depth -= 1
+
+    def _argument(self, node: Node, env: Environment, may_be_unset: bool = False) -> Any:
+        """Value of an argument. A procedure may receive a variable without a
+        value, because giving it one is often the procedure's job."""
+        if may_be_unset and isinstance(node, VarRef):
+            return env.raw(node.name)
+        if may_be_unset and isinstance(node, ArrayRef):
+            row, position = self._array_cell(node, env)
+            return row[position]
+        return self._eval(node, env)
+
+    def _make_subprogram_env(self, sub: Node, args: List[Any]) -> Environment:
+        """Local environment of a FunctionDef/ProcedureDef with its arguments bound."""
+        child_env = Environment(scope=sub.name)
+        for c in sub.constants:
+            child_env.set_constant(c.name, c.value)
+        bound = {param.name.upper(): value for param, value in zip(sub.params, args)}
+        for vd in sub.variables:
+            for n in vd.names:
+                child_env.declare(n, vd.var_type, bound.get(n.upper(), UNSET))
+        for ad in sub.arrays:
+            # Οι παράμετροι δηλώνονται και εδώ: το όρισμα δεν αντικαθίσταται από νέο πίνακα
+            value = bound[ad.name.upper()] if ad.name.upper() in bound else self._make_array(ad.dims)
+            child_env.declare(ad.name, ad.var_type, value)
+        return child_env
+
+    def _resolve_reference(self, node: Node, env: Environment) -> Node:
+        """Freeze array indices at call time, so A[i] keeps naming the same
+        element even if the procedure changes i."""
+        if not isinstance(node, ArrayRef):
+            return node
+        indices = [IntLiteral(value=self._eval(i, env), line=node.line, col=node.col)
+                   for i in node.indices]
+        return ArrayRef(name=node.name, indices=indices, line=node.line, col=node.col)
+
+    @staticmethod
+    def _is_assignable(node: Node, env: Environment) -> bool:
+        if isinstance(node, ArrayRef):
+            return True
+        return isinstance(node, VarRef) and not env.is_constant(node.name)
 
     # ── Assignment ────────────────────────────────────────────────────────
     def _assign(self, target: Node, value: Any, env: Environment):
-        if isinstance(target, VarRef):
-            env.update(target.name, value, target.line)
-        elif isinstance(target, ArrayRef):
-            arr  = env.get(target.name, target.line)
-            idxs = [int(self._eval(i, env)) for i in target.indices]
-            self._array_set(arr, idxs, value, target.name, target.line)
+        # Οι τύποι ελέγχονται πριν την εκτέλεση, εκτός από το ακέραιος ^ αρνητικός
+        if isinstance(value, float) and env.type_of(target.name) == 'INT':
+            raise RuntimeError_(f"Η μεταβλητή '{target.name}' είναι ΑΚΕΡΑΙΑ και δεν δέχεται "
+                                f"την τιμή {self._to_str(value)}", target.line)
+        if isinstance(target, ArrayRef):
+            row, position = self._array_cell(target, env)
+            row[position] = value
         else:
-            raise RuntimeError_(f"Μη έγκυρο αριστερό μέλος ανάθεσης", getattr(target, 'line', 0))
+            env.set(target.name, value)
 
     # ── Arrays ────────────────────────────────────────────────────────────
-    def _make_array(self, dims: List[int], var_type: str) -> Any:
-        default = self._default(var_type)
-        if len(dims) == 1:
-            return [default] * dims[0]
-        return [[default] * dims[1] for _ in range(dims[0])]
+    def _make_array(self, dims: List[int]) -> list:
+        if len(dims) > MAX_DIMENSIONS:
+            raise RuntimeError_(f"Ο πίνακας έχει πάνω από {MAX_DIMENSIONS} διαστάσεις")
+        cells = math.prod(dims)
+        if cells > MAX_ARRAY_CELLS:
+            raise RuntimeError_(f"Ο πίνακας ξεπερνά τα {MAX_ARRAY_CELLS} στοιχεία")
+        self._tick(cells * len(dims) // CELLS_PER_STEP)
 
-    def _array_get(self, arr, idxs: List[int], name: str, line: int) -> Any:
-        if len(idxs) == 1:
-            i = idxs[0] - 1   # 1-based indexing
-            if not isinstance(arr, list) or not (0 <= i < len(arr)):
-                raise RuntimeError_(
-                    f"Εκτός ορίων πίνακα '{name}': δείκτης {idxs[0]}", line)
-            return arr[i]
-        elif len(idxs) == 2:
-            i, j = idxs[0] - 1, idxs[1] - 1
-            if not (0 <= i < len(arr)) or not (0 <= j < len(arr[i])):
-                raise RuntimeError_(
-                    f"Εκτός ορίων πίνακα '{name}': δείκτες {idxs[0]},{idxs[1]}", line)
-            return arr[i][j]
-        raise RuntimeError_(f"Μη υποστηριζόμενες διαστάσεις πίνακα", line)
+        def build(sizes: List[int]) -> list:
+            if len(sizes) == 1:
+                return [UNSET] * sizes[0]
+            return [build(sizes[1:]) for _ in range(sizes[0])]
 
-    def _array_set(self, arr, idxs: List[int], value: Any, name: str, line: int):
-        if len(idxs) == 1:
-            i = idxs[0] - 1
-            if not isinstance(arr, list) or not (0 <= i < len(arr)):
-                raise RuntimeError_(
-                    f"Εκτός ορίων πίνακα '{name}': δείκτης {idxs[0]}", line)
-            arr[i] = value
-        elif len(idxs) == 2:
-            i, j = idxs[0] - 1, idxs[1] - 1
-            if not (0 <= i < len(arr)) or not (0 <= j < len(arr[i])):
-                raise RuntimeError_(
-                    f"Εκτός ορίων πίνακα '{name}': δείκτες {idxs[0]},{idxs[1]}", line)
-            arr[i][j] = value
+        return build(dims)
+
+    def _copy(self, value: Any) -> Any:
+        if not isinstance(value, list):
+            return value
+        self._tick(len(value) // CELLS_PER_STEP)
+        return [self._copy(item) for item in value]
+
+    def _array_cell(self, node: ArrayRef, env: Environment) -> Tuple[list, int]:
+        """The row that holds the element and its 0-based position there."""
+        indices = [self._eval(i, env) for i in node.indices]
+        row = env.get(node.name, node.line)
+        for depth, index in enumerate(indices):
+            if not 1 <= index <= len(row):
+                shown = ','.join(map(str, indices))
+                raise RuntimeError_(f"Εκτός ορίων πίνακα '{node.name}': {node.name}[{shown}]", node.line)
+            if depth < len(indices) - 1:
+                row = row[index - 1]
+        return row, indices[-1] - 1
 
     # ── I/O ──────────────────────────────────────────────────────────────
     def _next_input(self, line: int) -> str:
@@ -514,21 +660,28 @@ class Interpreter:
         self._in_idx += 1
         return val
 
-    def _parse_input(self, raw: str, line: int) -> Any:
-        # Try int first, then float, then string
-        try:
-            return int(raw)
-        except ValueError:
-            pass
-        try:
-            return float(raw.replace(',', '.'))
-        except ValueError:
-            pass
-        if raw.upper() == 'ΑΛΗΘΗΣ':
-            return True
-        if raw.upper() == 'ΨΕΥΔΗΣ':
-            return False
-        return raw   # treat as string
+    @staticmethod
+    def _parse_input(raw: str, target: Node, var_type: str) -> Any:
+        """Convert what the user typed to the declared type of the target."""
+        if var_type == 'CHAR':
+            return raw
+        text = raw.strip()
+        if var_type == 'BOOL' and text.upper() in ('ΑΛΗΘΗΣ', 'ΨΕΥΔΗΣ'):
+            return text.upper() == 'ΑΛΗΘΗΣ'
+        if var_type in ('INT', 'REAL'):
+            try:
+                return int(text)
+            except ValueError:
+                pass
+        if var_type == 'REAL':
+            try:
+                number = float(text.replace(',', '.'))
+                if math.isfinite(number):   # τα «nan» και «inf» δεν είναι αριθμοί
+                    return number
+            except ValueError:
+                pass
+        raise RuntimeError_(f"Η τιμή '{raw[:MAX_SHOWN_INPUT]}' δεν ταιριάζει στη μεταβλητή "
+                            f"'{target.name}' που είναι {TYPE_NAMES[var_type]}", target.line)
 
     # ── Output helper ─────────────────────────────────────────────────────
     def _emit(self, text: str):
@@ -538,20 +691,16 @@ class Interpreter:
             self._output.append(text)
             if sum(len(s) for s in self._output) > MAX_OUTPUT:
                 self._output.append('\n[Η έξοδος περικόπηκε]\n')
-                raise StepLimitExceeded
+                raise StepLimitExceeded(f"Η έξοδος ξεπέρασε τους {MAX_OUTPUT} χαρακτήρες.")
 
     # ── Helpers ───────────────────────────────────────────────────────────
-    def _tick(self):
-        self._steps += 1
+    def _tick(self, cost: int = 1):
+        self._steps += cost
         if self._steps > MAX_STEPS:
             raise StepLimitExceeded(
                 f"Υπέρβαση ορίου εκτέλεσης ({MAX_STEPS:,} βήματα). "
                 "Μήπως υπάρχει άπειρος βρόχος;"
             )
-
-    @staticmethod
-    def _default(var_type: str) -> Any:
-        return {'INT': 0, 'REAL': 0.0, 'CHAR': '', 'BOOL': False, 'ANY': 0}.get(var_type, 0)
 
     @staticmethod
     def _num(v: Any, line: int) -> float:

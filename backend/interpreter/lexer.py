@@ -164,6 +164,7 @@ KEYWORDS: dict[str, TokenType] = {
     # Logical
     "ΚΑΙ":                  TokenType.KW_AND,
     "Η":                    TokenType.KW_OR,
+    "Ή":                    TokenType.KW_OR,
     "ΟΧΙ":                  TokenType.KW_NOT,
 
     # Conditional
@@ -203,6 +204,9 @@ KEYWORDS: dict[str, TokenType] = {
     "ΚΑΛΕΣΕ":               TokenType.KW_CALL,
     "ΕΠΙΣΤΡΕΦΕ":            TokenType.KW_RETURN,
 }
+
+
+MAX_NUMBER_DIGITS = 300   # χωρά σε πραγματικό αριθμό (έως ~1e308)
 
 
 @dataclass
@@ -371,8 +375,17 @@ class Lexer:
                     raise self._error("Άγνωστος χαρακτήρας: '.' (εννοείτε '..'?)")
                 continue
 
+            # Στη ΓΛΩΣΣΑ το & στην αρχή μιας γραμμής συνεχίζει την προηγούμενη εντολή
+            if ch == '&' and self.tokens and self.tokens[-1].type == TokenType.NEWLINE:
+                self._advance()
+                self.tokens.pop()
+                continue
+
             # Single-char symbols
             SIMPLE = {
+                '≤': TokenType.LTE,
+                '≥': TokenType.GTE,
+                '≠': TokenType.NEQ,
                 '=': TokenType.EQ,
                 '+': TokenType.PLUS,
                 '-': TokenType.MINUS,
@@ -404,14 +417,19 @@ class Lexer:
 
     def _read_number(self, start_line: int, start_col: int):
         buf = []
+        too_long = LexerError(f"Ο αριθμός ξεπερνά τα {MAX_NUMBER_DIGITS} ψηφία", start_line, start_col)
         while self._peek().isdigit():
             buf.append(self._advance())
         if self._peek() == '.' and self.source[self.pos + 1:self.pos + 2].isdigit():
             buf.append(self._advance())  # .
             while self._peek().isdigit():
                 buf.append(self._advance())
+            if len(buf) > MAX_NUMBER_DIGITS:
+                raise too_long
             self._add(TokenType.REAL, float(''.join(buf)), start_line, start_col)
         else:
+            if len(buf) > MAX_NUMBER_DIGITS:
+                raise too_long
             self._add(TokenType.INTEGER, int(''.join(buf)), start_line, start_col)
 
     def _read_ident(self, start_line: int, start_col: int):
