@@ -1,0 +1,120 @@
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { executeSocketUrl } from './config'
+import { IDLE, runReducer, type ServerEvent } from './runState'
+import { shortcutFor, type Shortcut } from './shortcuts'
+import { colorsFor, loadAppearance, saveAppearance } from './theme'
+
+export function useMaxWidth(width: number): boolean {
+  const query = `(max-width: ${width - 1}px)`
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const update = () => setMatches(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
+/** Τα χρώματα του χρήστη, εφαρμοσμένα στη σελίδα ως μεταβλητές CSS. */
+export function useAppearance() {
+  const [appearance, setAppearance] = useState(loadAppearance)
+  const { colors, scheme } = useMemo(() => colorsFor(appearance), [appearance])
+  useLayoutEffect(() => {
+    const { style } = document.documentElement
+    for (const [name, value] of Object.entries(colors)) style.setProperty(`--${name}`, value)
+    style.colorScheme = scheme
+  }, [colors, scheme])
+  useEffect(() => { saveAppearance(appearance) }, [appearance])
+  return { appearance, setAppearance, colors, scheme }
+}
+
+export function useShortcuts(actions: Record<Shortcut, () => void>) {
+  const latest = useRef(actions)
+  latest.current = actions
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const shortcut = shortcutFor(e)
+      if (!shortcut) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat || shortcut === 'step') latest.current[shortcut]()
+    }
+    // capture: πριν προλάβει ο Monaco, που έχει δικές του χρήσεις για τα ίδια πλήκτρα
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
+}
+
+const RETRY_SECONDS = 5
+const MAX_RETRIES   = 12   // ο διακομιστής μπορεί να θέλει ως και ένα λεπτό για να ξυπνήσει
+
+export interface RunOptions { stepping: boolean; breakpoints: number[] }
+
+/** Μία εκτέλεση στον διακομιστή, από την έναρξη ως το τέλος της. */
+export function useRun() {
+  const [run, dispatch] = useReducer(runReducer, IDLE)
+  const socket = useRef<WebSocket | null>(null)
+  const retry  = useRef<ReturnType<typeof setTimeout>>()
+
+  const disconnect = () => {
+    clearTimeout(retry.current)
+    const current = socket.current
+    socket.current = null       // ό,τι φτάσει από εδώ και πέρα αγνοείται
+    current?.close()
+  }
+  useEffect(() => disconnect, [])
+
+  const connect = (code: string, options: RunOptions, retries: number) => {
+    const ws = new WebSocket(executeSocketUrl())
+    let opened = false
+    socket.current = ws
+    ws.onopen = () => {
+      opened = true
+      dispatch({ type: 'connected' })
+      ws.send(JSON.stringify({ code, ...options }))
+    }
+    ws.onmessage = ({ data }) => {
+      if (socket.current !== ws) return
+      const event: ServerEvent = JSON.parse(data)
+      dispatch(event)
+      if (event.type === 'done') disconnect()
+    }
+    ws.onclose = () => {
+      if (socket.current !== ws) return
+      if (opened) {
+        dispatch({ type: 'unreachable', note: 'Χάθηκε η σύνδεση με τον διακομιστή. Ξανατρέξε το πρόγραμμα.' })
+      } else if (retries < MAX_RETRIES) {
+        const waited = (retries + 1) * RETRY_SECONDS
+        dispatch({ type: 'waking', note: `Ο διακομιστής ξεκινά, περίμενε λίγο (${waited}/${MAX_RETRIES * RETRY_SECONDS} δευτ.)` })
+        retry.current = setTimeout(() => connect(code, options, retries + 1), RETRY_SECONDS * 1000)
+      } else {
+        dispatch({ type: 'unreachable', note: 'Ο διακομιστής δεν απάντησε. Δοκίμασε ξανά σε λίγο.' })
+      }
+    }
+  }
+
+  const send = (message: object) => socket.current?.send(JSON.stringify(message))
+
+  return {
+    run,
+    start(fileId: string, code: string, options: RunOptions) {
+      disconnect()
+      dispatch({ type: 'started', fileId })
+      connect(code, options, 0)
+    },
+    resume({ stepping, breakpoints }: RunOptions) {
+      send({ type: stepping ? 'step' : 'continue', breakpoints })
+      dispatch({ type: 'resumed', stepping })
+    },
+    sendInput(value: string) {
+      send({ type: 'input', value })
+      dispatch({ type: 'input_sent', value })
+    },
+    stop() {
+      disconnect()
+      dispatch({ type: 'stopped' })
+    },
+    clear: () => dispatch({ type: 'cleared' }),
+  }
+}

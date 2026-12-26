@@ -116,8 +116,8 @@ const CANDIDATES: Candidate[] = [
 
   // ── Select ─────────────────────────────────────────────────────────────
   { label: 'ΕΠΙΛΕΞΕ',        kind: 'snippet', detail: 'Εντολή ΕΠΙΛΕΞΕ-ΠΕΡΙΠΤΩΣΗ',
-    insertText: 'ΕΠΙΛΕΞΕ ${1:έκφρ}\n\tΠΕΡΙΠΤΩΣΗ ${2:τιμή}:\n\t\t${3}\n\tΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ:\n\t\t${4}\nΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ', isSnippet: true },
-  { label: 'ΠΕΡΙΠΤΩΣΗ',      kind: 'keyword', detail: 'Κλάδος ΠΕΡΙΠΤΩΣΗ', insertText: 'ΠΕΡΙΠΤΩΣΗ ${1:τιμή}:', isSnippet: true },
+    insertText: 'ΕΠΙΛΕΞΕ ${1:έκφρ}\n\tΠΕΡΙΠΤΩΣΗ ${2:τιμή}\n\t\t${3}\n\tΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ\n\t\t${4}\nΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ', isSnippet: true },
+  { label: 'ΠΕΡΙΠΤΩΣΗ',      kind: 'keyword', detail: 'Κλάδος ΠΕΡΙΠΤΩΣΗ', insertText: 'ΠΕΡΙΠΤΩΣΗ ${1:τιμή}', isSnippet: true },
   { label: 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ', kind: 'keyword', detail: 'Τέλος εντολής ΕΠΙΛΕΞΕ', insertText: 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ' },
 
   // ── Loops ──────────────────────────────────────────────────────────────
@@ -138,10 +138,10 @@ const CANDIDATES: Candidate[] = [
 
   // ── Functions / Procedures ─────────────────────────────────────────────
   { label: 'ΣΥΝΑΡΤΗΣΗ',      kind: 'snippet', detail: 'Ορισμός συνάρτησης',
-    insertText: 'ΣΥΝΑΡΤΗΣΗ ${1:Ονομα}(${2:παραμ}): ${3:ΑΚΕΡΑΙΑ}\nΜΕΤΑΒΛΗΤΕΣ\n\tΑΚΕΡΑΙΕΣ: ${4}\nΑΡΧΗ\n\t${5}\n\t${1} ← ${6:0}\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ', isSnippet: true },
+    insertText: 'ΣΥΝΑΡΤΗΣΗ ${1:Ονομα}(${2:παραμ}): ${3:ΑΚΕΡΑΙΑ}\nΜΕΤΑΒΛΗΤΕΣ\n\tΑΚΕΡΑΙΕΣ: ${2:παραμ}${4}\nΑΡΧΗ\n\t${5}\n\t${1} ← ${6:0}\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ', isSnippet: true },
   { label: 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ', kind: 'keyword', detail: 'Τέλος συνάρτησης', insertText: 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ' },
   { label: 'ΔΙΑΔΙΚΑΣΙΑ',     kind: 'snippet', detail: 'Ορισμός διαδικασίας',
-    insertText: 'ΔΙΑΔΙΚΑΣΙΑ ${1:Ονομα}(${2:παραμ})\nΜΕΤΑΒΛΗΤΕΣ\n\tΑΚΕΡΑΙΕΣ: ${3}\nΑΡΧΗ\n\t${4}\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ', isSnippet: true },
+    insertText: 'ΔΙΑΔΙΚΑΣΙΑ ${1:Ονομα}(${2:παραμ})\nΜΕΤΑΒΛΗΤΕΣ\n\tΑΚΕΡΑΙΕΣ: ${2:παραμ}${3}\nΑΡΧΗ\n\t${4}\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ', isSnippet: true },
   { label: 'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ', kind: 'keyword', detail: 'Τέλος διαδικασίας', insertText: 'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ' },
   { label: 'ΚΑΛΕΣΕ',         kind: 'keyword', detail: 'Κλήση διαδικασίας', insertText: 'ΚΑΛΕΣΕ ${1:Ονομα}(${2})', isSnippet: true },
   { label: 'ΕΠΙΣΤΡΕΦΕ',      kind: 'keyword', detail: 'Επιστροφή τιμής', insertText: 'ΕΠΙΣΤΡΕΦΕ ${1:τιμή}', isSnippet: true },
@@ -158,9 +158,9 @@ const CANDIDATES: Candidate[] = [
   { label: 'Τ_Ρ',    kind: 'builtin', detail: 'Τετραγωνική ρίζα  Τ_Ρ(x)', insertText: 'Τ_Ρ(${1:x})', isSnippet: true },
   { label: 'ΛΟΓ',    kind: 'builtin', detail: 'Φυσικός λογάριθμος  ΛΟΓ(x)', insertText: 'ΛΟΓ(${1:x})', isSnippet: true },
   { label: 'Ε',      kind: 'builtin', detail: 'Εκθετική συνάρτηση  Ε(x)', insertText: 'Ε(${1:x})', isSnippet: true },
-  { label: 'ΗΜ',     kind: 'builtin', detail: 'Ημίτονο  ΗΜ(x)', insertText: 'ΗΜ(${1:x})', isSnippet: true },
-  { label: 'ΣΥΝ',    kind: 'builtin', detail: 'Συνημίτονο  ΣΥΝ(x)', insertText: 'ΣΥΝ(${1:x})', isSnippet: true },
-  { label: 'ΕΦ',     kind: 'builtin', detail: 'Εφαπτόμενη  ΕΦ(x)', insertText: 'ΕΦ(${1:x})', isSnippet: true },
+  { label: 'ΗΜ',     kind: 'builtin', detail: 'Ημίτονο  ΗΜ(x), x σε μοίρες', insertText: 'ΗΜ(${1:x})', isSnippet: true },
+  { label: 'ΣΥΝ',    kind: 'builtin', detail: 'Συνημίτονο  ΣΥΝ(x), x σε μοίρες', insertText: 'ΣΥΝ(${1:x})', isSnippet: true },
+  { label: 'ΕΦ',     kind: 'builtin', detail: 'Εφαπτόμενη  ΕΦ(x), x σε μοίρες', insertText: 'ΕΦ(${1:x})', isSnippet: true },
   { label: 'Α_Τ',    kind: 'builtin', detail: 'Απόλυτη τιμή  Α_Τ(x)', insertText: 'Α_Τ(${1:x})', isSnippet: true },
   { label: 'Α_Μ',    kind: 'builtin', detail: 'Ακέραιο μέρος  Α_Μ(x)', insertText: 'Α_Μ(${1:x})', isSnippet: true },
   { label: 'Τ_Α',    kind: 'builtin', detail: 'Τυχαίος ακέραιος 0..x-1  Τ_Α(x)', insertText: 'Τ_Α(${1:x})', isSnippet: true },
@@ -235,9 +235,8 @@ export function registerGlossa(monaco: typeof Monaco) {
       'ΣΥΝΑΡΤΗΣΗ','ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ',
       'ΔΙΑΔΙΚΑΣΙΑ','ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ',
       'ΚΑΛΕΣΕ','ΕΠΙΣΤΡΕΦΕ',
-      'ΚΑΙ','Η','ΟΧΙ',
-      'DIV','MOD',
     ],
+    wordOperators: ['ΚΑΙ','Η','Ή','ΟΧΙ','DIV','MOD'],
     builtins: [
       'Α_Τ','Τ_Α','ΑΠΟ_Τ','ΤΥΧΑΙΟΣ',
       'ΗΜ','ΣΥΝ','ΕΦ','ΑΡΣ','Τ_Ρ','ΛΟΓ','Ε','Α_Μ',
@@ -251,9 +250,9 @@ export function registerGlossa(monaco: typeof Monaco) {
         [/\d+\.\d+/, 'number.float'],
         [/\d+/, 'number'],
         [/←|<-/, 'keyword.operator'],
-        [/[+\-*\/^<>=&]|<>|<=|>=/, 'operator'],
+        [/[+\-*\/^<>=&≤≥≠]|<>|<=|>=/, 'operator'],
         [/[Α-ΩA-Zα-ωa-zΆ-Ώ_][Α-ΩA-Zα-ωa-z0-9_Ά-Ώ]*/, {
-          cases: { '@keywords': 'keyword', '@builtins': 'predefined', '@default': 'identifier' }
+          cases: { '@wordOperators': 'keyword.operator', '@keywords': 'keyword', '@builtins': 'predefined', '@default': 'identifier' }
         }],
         [/[()[\],:]/, 'delimiter'],
         [/\s+/, 'white'],
@@ -349,56 +348,5 @@ export function registerGlossa(monaco: typeof Monaco) {
         })),
       }
     },
-  })
-
-  // ── Themes ─────────────────────────────────────────────────────────────
-  monaco.editor.defineTheme('glossa-dark', {
-    base: 'vs-dark', inherit: true,
-    rules: [
-      { token: 'keyword',          foreground: '60a5fa', fontStyle: 'bold' },
-      { token: 'keyword.operator', foreground: 'f472b6', fontStyle: 'bold' },
-      { token: 'predefined',       foreground: '34d399', fontStyle: 'italic' },
-      { token: 'string',           foreground: 'fbbf24' },
-      { token: 'number',           foreground: 'fb923c' },
-      { token: 'number.float',     foreground: 'fb923c' },
-      { token: 'comment',          foreground: '64748b', fontStyle: 'italic' },
-      { token: 'operator',         foreground: 'e2e8f0' },
-      { token: 'identifier',       foreground: 'e2e8f0' },
-      { token: 'delimiter',        foreground: '94a3b8' },
-    ],
-    colors: {
-      'editor.background':              '#0f172a',
-      'editor.foreground':              '#e2e8f0',
-      'editor.lineHighlightBackground': '#1e293b',
-      'editorLineNumber.foreground':    '#475569',
-      'editorCursor.foreground':        '#60a5fa',
-      'editor.selectionBackground':     '#1d4ed866',
-      'editorIndentGuide.background1':  '#1e293b',
-    }
-  })
-
-  monaco.editor.defineTheme('glossa-light', {
-    base: 'vs', inherit: true,
-    rules: [
-      { token: 'keyword',          foreground: '1d4ed8', fontStyle: 'bold' },
-      { token: 'keyword.operator', foreground: 'be185d', fontStyle: 'bold' },
-      { token: 'predefined',       foreground: '047857', fontStyle: 'italic' },
-      { token: 'string',           foreground: 'b45309' },
-      { token: 'number',           foreground: 'c2410c' },
-      { token: 'number.float',     foreground: 'c2410c' },
-      { token: 'comment',          foreground: '94a3b8', fontStyle: 'italic' },
-      { token: 'operator',         foreground: '334155' },
-      { token: 'identifier',       foreground: '0f172a' },
-      { token: 'delimiter',        foreground: '64748b' },
-    ],
-    colors: {
-      'editor.background':              '#ffffff',
-      'editor.foreground':              '#0f172a',
-      'editor.lineHighlightBackground': '#f1f5f9',
-      'editorLineNumber.foreground':    '#94a3b8',
-      'editorCursor.foreground':        '#2563eb',
-      'editor.selectionBackground':     '#bfdbfe88',
-      'editorIndentGuide.background1':  '#e2e8f0',
-    }
   })
 }
