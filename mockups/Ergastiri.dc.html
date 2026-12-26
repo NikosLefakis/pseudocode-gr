@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Εργαστήρι: IDE για τη ΓΛΩΣΣΑ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+@property --files{syntax:'<length>';inherits:true;initial-value:0px}
+.ide{display:grid;grid-template:"top top top top" 52px "rail files work side" minmax(0,1fr) "foot foot foot foot" 28px / 76px var(--files) minmax(0,1fr) 300px;height:100vh;min-height:600px;outline:0;transition:--files .16s ease-out}
+.ide button,.ide input{font:inherit;color:inherit}
+.ide button{cursor:pointer;border:0;background:transparent}
+.ide button:disabled{cursor:default;opacity:.5}
+.ide button:focus-visible,.ide input:focus-visible{outline:2px solid var(--kw);outline-offset:-2px}
+.hov:hover:not(:disabled){background:var(--hover)}
+.dot span{opacity:0}.dot:hover span{opacity:.45}.dot[aria-pressed=true] span{opacity:1}
+.row{display:grid;align-items:center;gap:10px;min-height:38px;border-bottom:1px solid var(--rule)}
+.vars .row{grid-template-columns:70px 92px minmax(0,1fr)}
+.tests .row{grid-template-columns:repeat(4,minmax(0,1fr))}
+kbd{font:600 13px 'JetBrains Mono',monospace}
+.pane{width:248px}
+.rail{display:flex;flex-direction:column}
+.rail button{position:relative;width:76px;min-height:64px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:500;color:var(--mute)}
+.rail button[aria-pressed=true]{color:var(--ink);background:var(--side)}
+.rail .last{margin-top:auto}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:2px 10px;min-height:46px}
+.pick input{width:52px;height:34px;padding:2px;border:1px solid var(--mute);border-radius:5px;background:transparent;cursor:pointer}
+@media (max-width:1000px){.ide{grid-template:"top" auto "rail" auto "files" auto "work" auto "side" auto "foot" 28px / minmax(0,1fr);height:auto;transition:none}.rail{flex-direction:row}.rail .last{margin:0 0 0 auto}.shut{display:none}.pane{width:auto}.top,.top>div{flex-wrap:wrap}.top>div{flex:1 1 100%!important}}
+@media (prefers-reduced-motion:reduce){.ide{transition:none}}
+</style>
+</helmet>
+<div class="ide" id="ide" tabindex="-1" style="{{ css }}; background: var(--edit); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+
+<header class="top" style="grid-area: top; box-sizing: border-box; padding: 6px 12px 6px 16px; background: var(--bar); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 6px 14px">
+<strong style="width: 200px; font-size: 16px">pseudocode.gr</strong>
+<button class="hov" type="button" onClick="{{ openPalette }}" style="flex: 0 1 380px; min-width: 0; overflow: hidden; white-space: nowrap; min-height: 40px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 5px; background: var(--edit); color: var(--mute); display: flex; align-items: center; justify-content: space-between; gap: 12px"><span>Βρες άσκηση ή εντολή</span><kbd>Ctrl K</kbd></button>
+<div role="group" aria-label="Εκτέλεση" style="flex: none; margin-left: auto; display: flex; gap: 6px; white-space: nowrap">
+<button type="button" onClick="{{ run }}" disabled="{{ cannotRun }}" style="min-height: 40px; padding: 0 16px; border-radius: 5px; background: var(--go); color: var(--on-go); font-weight: 700; display: flex; align-items: center; gap: 9px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2.5 1.2v11.6L12 7z"></path></svg>{{ runLabel }} <kbd>F5</kbd></button>
+<button class="hov" type="button" onClick="{{ step }}" disabled="{{ cannotRun }}" style="min-height: 40px; padding: 0 14px; border-radius: 5px; font-weight: 600; display: flex; align-items: center; gap: 9px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a6 5 0 0 1 11.5-1.5M13.8 2.5v4.2H9.6"></path><circle cx="8" cy="13" r="1.4" fill="currentColor" stroke="none"></circle></svg>Επόμενη εντολή <kbd>F10</kbd></button>
+<button class="hov" type="button" onClick="{{ stop }}" disabled="{{ notStarted }}" style="min-height: 40px; padding: 0 14px; border-radius: 5px; font-weight: 600; display: flex; align-items: center; gap: 9px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M1 1h10v10H1z"></path></svg>Διακοπή</button>
+</div>
+</header>
+
+<nav class="rail" aria-label="Προβολές" style="grid-area: rail; background: var(--bar); border-right: 1px solid var(--rule)">
+<button class="hov" type="button" onClick="{{ view.files.pick }}" aria-pressed="{{ view.files.on }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h6l2 2.5h8v9.5H3z"></path></svg>Ασκήσεις</button>
+<button class="hov" type="button" onClick="{{ view.search.pick }}" aria-pressed="{{ view.search.on }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="9.5" r="5.5"></circle><path d="M13.8 13.8L19 19"></path></svg>Αναζήτηση</button>
+<button class="hov" type="button" onClick="{{ view.debug.pick }}" aria-pressed="{{ view.debug.on }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h7M4 11h4M4 17.5h7M13 7.5l5.5 3.5-5.5 3.5z"></path></svg>Βήματα</button>
+<button class="hov last" type="button" onClick="{{ view.colors.pick }}" aria-pressed="{{ view.colors.on }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3c3.4 3.8 5.2 6.6 5.2 9.2a5.2 5.2 0 0 1-10.4 0C5.800 9.600 7.600 6.800 11 3z"></path><path d="M8.600 12.700a2.500 2.500 0 0 0 2.200 2.400"></path></svg>Χρώματα</button>
+</nav>
+
+<div class="{{ filesClass }}" style="grid-area: files; min-width: 0; overflow: hidden; background: var(--side); border-right: 1px solid var(--rule)">
+<div class="pane" style="height: 100%; box-sizing: border-box; overflow-y: auto; padding: 14px 0 20px">
+<sc-if value="{{ view.files.on }}" hint-placeholder-val="{{ true }}"><h2 style="margin: 0; padding: 0 16px 8px; font-size: 15px; font-weight: 700">Ασκήσεις</h2>
+<sc-for list="{{ folders }}" as="f" hint-placeholder-count="5">
+<button class="hov" type="button" onClick="{{ f.toggle }}" aria-expanded="{{ f.open }}" style="width: 100%; min-height: 34px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-weight: 600; text-align: left"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{ f.turn }}deg)"><path d="M3 1l4 4-4 4"></path></svg>{{ f.name }}</button>
+<sc-if value="{{ f.open }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ f.files }}" as="x" hint-placeholder-count="3">
+<button class="hov" type="button" onClick="{{ x.pick }}" aria-current="{{ x.on }}" style="width: 100%; min-height: 34px; padding: 3px 12px 3px 34px; background: {{ x.bg }}; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; line-height: 1.25"><span>{{ x.title }}</span><span style="flex: none; color: {{ x.markColor }}; font-size: 14px; font-weight: 700">{{ x.mark }}</span></button>
+</sc-for>
+</sc-if>
+</sc-for>
+</sc-if>
+<sc-if value="{{ view.search.on }}" hint-placeholder-val="{{ false }}"><h2 style="margin: 0; padding: 0 16px 8px; font-size: 15px; font-weight: 700">Αναζήτηση στον κώδικα</h2>
+<div style="padding: 0 16px 10px"><input id="code-q" aria-label="Λέξη προς αναζήτηση" autocomplete="off" placeholder="π.χ. ΟΣΟ" value="{{ codeQuery }}" onChange="{{ searchCode }}" style="width: 100%; height: 38px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--mute); border-radius: 4px; background: var(--edit)"><p aria-live="polite" style="margin: 8px 0 0; color: var(--mute)">{{ hitsNote }}</p></div>
+<sc-for list="{{ hits }}" as="h" hint-placeholder-count="0"><button class="hov" type="button" onClick="{{ h.go }}" style="width: 100%; min-height: 46px; padding: 5px 16px; display: flex; flex-direction: column; text-align: left"><span style="max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 13px">{{ h.text }}</span><span style="color: var(--mute); font-size: 13px">{{ h.where }}</span></button></sc-for></sc-if>
+<sc-if value="{{ view.debug.on }}" hint-placeholder-val="{{ false }}"><h2 style="margin: 0; padding: 0 16px 8px; font-size: 15px; font-weight: 700">Σημεία διακοπής</h2>
+<sc-for list="{{ marks }}" as="m" hint-placeholder-count="0"><div style="min-height: 38px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--bad)"></span><span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 13px">{{ m.n }}: {{ m.text }}</span><button class="hov" type="button" onClick="{{ m.drop }}" aria-label="Αφαίρεση από τη γραμμή {{ m.n }}" style="width: 32px; height: 32px; border-radius: 4px; color: var(--mute)"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></div></sc-for>
+<p style="margin: 0; padding: 4px 16px 20px; color: var(--mute)">Κλικ αριστερά από τον αριθμό μιας γραμμής. Το πρόγραμμα θα σταματήσει εκεί.</p>
+<h2 style="margin: 0; padding: 0 16px 8px; font-size: 15px; font-weight: 700">Πλήκτρα</h2>
+<dl style="margin: 0; padding: 0 16px; display: grid; grid-template-columns: 84px 1fr; gap: 8px 0"><dt><kbd>F5</kbd></dt><dd style="margin: 0">Εκτέλεση, συνέχεια</dd><dt><kbd>F10</kbd></dt><dd style="margin: 0">Επόμενη εντολή</dd><dt><kbd>F9</kbd></dt><dd style="margin: 0">Σημείο διακοπής</dd><dt><kbd>Shift F5</kbd></dt><dd style="margin: 0">Διακοπή</dd></dl></sc-if>
+<sc-if value="{{ view.colors.on }}" hint-placeholder-val="{{ false }}"><h2 style="margin: 0; padding: 0 16px 8px; font-size: 15px; font-weight: 700">Χρώματα</h2>
+<div style="padding: 0 16px">
+<div role="group" aria-label="Έτοιμα χρώματα" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 12px"><sc-for list="{{ bases }}" as="b" hint-placeholder-count="2"><button class="hov" type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="min-height: 40px; border: 1px solid {{ b.edge }}; border-radius: 5px; font-weight: 600">{{ b.name }}</button></sc-for></div>
+<sc-for list="{{ pickers }}" as="c" hint-placeholder-count="8"><label class="pick"><span>{{ c.name }}</span><input type="color" value="{{ c.value }}" onChange="{{ c.set }}"><sc-if value="{{ c.faint }}" hint-placeholder-val="{{ false }}"><span style="grid-column: 1 / -1; padding-bottom: 6px; color: var(--bad); font-size: 13px">Δύσκολα διαβάζεται σε αυτό το φόντο.</span></sc-if></label></sc-for>
+<button class="hov" type="button" onClick="{{ resetColors }}" disabled="{{ untouched }}" style="width: 100%; min-height: 40px; margin-top: 12px; border: 1px solid var(--mute); border-radius: 5px; font-weight: 600">Αρχικά χρώματα</button>
+</div></sc-if>
+</div>
+</div>
+
+<main style="grid-area: work; min-width: 0; display: flex; flex-direction: column">
+<div role="group" aria-label="Ανοιχτά αρχεία" style="flex: none; display: flex; overflow-x: auto; background: var(--side); border-bottom: 1px solid var(--rule)">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+<div style="flex: none; display: flex; align-items: center; background: {{ t.bg }}; border-right: 1px solid var(--rule); box-shadow: inset 0 -2px 0 {{ t.under }}">
+<button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="min-height: 42px; padding: 0 4px 0 16px; color: {{ t.fg }}; font-weight: {{ t.weight }}; white-space: nowrap">{{ t.title }}</button>
+<button class="hov" type="button" onClick="{{ t.close }}" aria-label="Κλείσιμο: {{ t.title }}" style="width: 32px; height: 32px; margin-right: 4px; border-radius: 4px; color: var(--mute)"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button>
+</div>
+</sc-for>
+</div>
+
+<p style="flex: none; margin: 0; padding: 7px 20px; background: var(--edit); color: var(--mute); font-size: 13px">{{ path }}</p>
+<section aria-label="Κώδικας" style="flex: 1 1 340px; min-height: 0; overflow: auto; padding: 2px 0 10px; background: var(--edit)">
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="13">
+<div style="display: flex; align-items: center; min-width: max-content; height: 27px; background: {{ l.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px">
+<button class="dot" type="button" onClick="{{ l.toggle }}" aria-pressed="{{ l.stop }}" aria-label="Σημείο διακοπής στη γραμμή {{ l.n }}" title="Σημείο διακοπής" style="width: 30px; height: 27px; padding: 0; display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 50%; background: var(--bad)"></span></button>
+<span style="width: 34px; flex: none; text-align: right; font-size: 14px; color: {{ l.numColor }}; font-weight: {{ l.numWeight }}">{{ l.n }}</span>
+<span aria-hidden="true" style="width: 26px; flex: none; display: flex; justify-content: center; color: var(--kw)"><sc-if value="{{ l.now }}" hint-placeholder-val="{{ false }}"><svg width="13" height="12" viewBox="0 0 13 12" fill="currentColor"><path d="M0 3.6h6V.4L12.6 6 6 11.6V8.4H0z"></path></svg></sc-if></span>
+<span style="display: flex; text-decoration: {{ l.wave }}; text-decoration-color: var(--bad); text-underline-offset: 5px"><sc-for list="{{ l.parts }}" as="p" hint-placeholder-count="3"><span style="white-space: pre; color: {{ p.c }}; font-weight: {{ p.w }}">{{ p.t }}</span></sc-for></span>
+<sc-if value="{{ l.bad }}" hint-placeholder-val="{{ false }}"><span style="margin-left: 28px; padding-right: 16px; display: flex; align-items: center; gap: 12px; color: var(--bad); font-family: Inter, system-ui, sans-serif">{{ error }}<button type="button" onClick="{{ fix }}" style="height: 25px; padding: 0 10px; border: 1px solid var(--bad); border-radius: 4px; color: var(--ink); font-weight: 600">Διόρθωσέ το</button></span></sc-if>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Κάτω πίνακας" style="flex: 0 0 232px; min-height: 0; display: flex; flex-direction: column; background: var(--term); border-top: 1px solid var(--rule)">
+<div role="group" aria-label="Προβολή" style="flex: none; display: flex; gap: 4px; padding: 0 12px">
+<sc-for list="{{ panels }}" as="b" hint-placeholder-count="3"><button type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="min-height: 40px; padding: 0 12px; color: {{ b.fg }}; font-weight: 600; box-shadow: inset 0 -2px 0 {{ b.under }}">{{ b.name }}</button></sc-for>
+</div>
+<div aria-live="polite" style="flex: 1; min-height: 0; overflow-y: auto; padding: 10px 24px 14px">
+<sc-if value="{{ onTerminal }}" hint-placeholder-val="{{ true }}">
+<div style="font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px; line-height: 1.6"><sc-for list="{{ terminal }}" as="r" hint-placeholder-count="3"><div style="color: {{ r.c }}">{{ r.t }}</div></sc-for></div>
+</sc-if>
+<sc-if value="{{ onProblems }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}"><p style="margin: 0 0 12px"><strong style="color: var(--bad)">Γραμμή {{ errorLine }}.</strong> {{ error }}. Κάθε μεταβλητή πρέπει να δηλώνεται στο τμήμα ΜΕΤΑΒΛΗΤΕΣ, πριν χρησιμοποιηθεί.</p>
+<button class="hov" type="button" onClick="{{ fix }}" style="min-height: 40px; padding: 0 16px; border: 1px solid var(--mute); border-radius: 5px; font-weight: 600">Δήλωσε το fact ως ΑΚΕΡΑΙΑ</button></sc-if>
+<sc-if value="{{ noError }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; color: var(--mute)">Δεν υπάρχουν προβλήματα σε αυτό το αρχείο.</p></sc-if>
+</sc-if>
+<sc-if value="{{ onTests }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ testsWaiting }}" hint-placeholder-val="{{ false }}"><p style="margin: 0 0 12px">{{ testsNote }}</p><button class="hov" type="button" onClick="{{ runTests }}" disabled="{{ cannotRun }}" style="min-height: 40px; padding: 0 16px; border: 1px solid var(--mute); border-radius: 5px; font-weight: 600">Τρέξε τα τεστ</button></sc-if>
+<sc-if value="{{ testsDone }}" hint-placeholder-val="{{ false }}">
+<div class="tests" role="table" aria-label="Τεστ" style="max-width: 560px"><div class="row" role="row" style="font-weight: 600"><span role="columnheader">Είσοδος</span><span role="columnheader">Αναμένεται</span><span role="columnheader">Έδωσε</span><span role="columnheader">Αποτέλεσμα</span></div>
+<sc-for list="{{ tests }}" as="q" hint-placeholder-count="4"><div class="row" role="row"><span role="cell">{{ q.i }}</span><span role="cell">{{ q.want }}</span><span role="cell">{{ q.got }}</span><span role="cell" style="color: var(--ok); font-weight: 700">Σωστό</span></div></sc-for></div>
+</sc-if>
+</sc-if>
+</div>
+</section>
+</main>
+
+<aside aria-label="Άσκηση και μεταβλητές" style="grid-area: side; background: var(--side); border-left: 1px solid var(--rule); overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 28px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; text-wrap: balance">{{ title }}</h1>
+<p style="margin: 0; white-space: pre-line; text-wrap: pretty">{{ text }}</p>
+</section>
+<sc-if value="{{ hasVars }}" hint-placeholder-val="{{ true }}">
+<section style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">Μεταβλητές</h2>
+<div class="vars" role="table" aria-label="Μεταβλητές"><div class="row" role="row" style="color: var(--mute); font-size: 15px"><span role="columnheader">Όνομα</span><span role="columnheader">Τύπος</span><span role="columnheader">Τιμή</span></div>
+<sc-for list="{{ vars }}" as="v" hint-placeholder-count="2"><div class="row" role="row"><span role="cell" style="font-family: 'JetBrains Mono', Menlo, monospace">{{ v.name }}</span><span role="cell" style="font-size: 15px; color: var(--mute)">{{ v.type }}</span><span role="cell" style="font-family: 'JetBrains Mono', Menlo, monospace; font-size: {{ v.size }}px; font-weight: 600"><span style="padding: 1px 8px; margin-left: -8px; border-radius: 3px; background: {{ v.bg }}; color: {{ v.fg }}">{{ v.value }}</span></span></div></sc-for></div>
+</section>
+</sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}">
+<section style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">{{ sayTitle }}</h2>
+<p style="margin: 0; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere">{{ say }}</p>
+<p style="margin: 0; color: var(--mute)">{{ tip }}</p>
+</section>
+</sc-if>
+</aside>
+
+<footer style="grid-area: foot; background: var(--bar); border-top: 1px solid var(--rule); padding-right: 16px; display: flex; align-items: stretch; gap: 12px; font-size: 13px; line-height: 27px; white-space: nowrap; overflow: hidden">
+<span role="status" style="padding: 0 16px; background: {{ statusBg }}; color: {{ statusFg }}; font-weight: 600">{{ status }}</span>
+<button class="hov" type="button" onClick="{{ showProblems }}" style="padding: 0 8px; color: {{ problemColor }}">{{ problemLabel }}</button>
+<span style="margin-left: auto; color: var(--mute)">{{ position }}</span>
+<span style="color: var(--mute)">ΓΛΩΣΣΑ</span>
+</footer>
+
+<sc-if value="{{ palette }}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-modal="true" aria-label="Βρες άσκηση ή εντολή" style="position: fixed; top: 52px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); box-sizing: border-box; padding: 8px; background: var(--bar); border: 1px solid var(--mute); border-radius: 6px; box-shadow: 0 12px 28px rgba(0,0,0,.35); z-index: 5">
+<label for="palette-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Αναζήτηση</label>
+<input id="palette-q" autocomplete="off" placeholder="π.χ. ψηφία, εκτέλεση, θέμα" value="{{ query }}" onChange="{{ search }}" style="width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--edit)">
+<div style="max-height: 340px; overflow-y: auto; padding-top: 6px"><sc-for list="{{ found }}" as="r" hint-placeholder-count="6"><button class="hov" type="button" onClick="{{ r.go }}" style="width: 100%; min-height: 40px; padding: 0 12px; border-radius: 4px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left"><span>{{ r.name }}</span><span style="color: var(--mute); font-size: 14px">{{ r.hint }}</span></button></sc-for>
+<sc-if value="{{ nothing }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 10px 12px">Δεν βρέθηκε κάτι. Δοκίμασε άλλη λέξη.</p></sc-if></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+const DATA = {"files":[{"id":"ex_hello","cat":"Βασικά","title":"Γεια σου, Κόσμε!","level":"Εισαγωγικό","text":"Γράψε ένα πρόγραμμα που εκτυπώνει ακριβώς:\nΓεια σου, Κοσμε!","code":["ΠΡΟΓΡΑΜΜΑ Askisi1","ΑΡΧΗ","  ! Γράψε εδώ τον κώδικά σου","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_sum2","cat":"Βασικά","title":"Άθροισμα δύο αριθμών","level":"Εισαγωγικό","text":"Διάβασε δύο ακέραιους αριθμούς α και β.\nΕκτύπωσε το άθροισμά τους.","code":["ΠΡΟΓΡΑΜΜΑ Athroysma","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: a, b","ΑΡΧΗ","  ΔΙΑΒΑΣΕ a, b","  ! Υπολόγισε και εκτύπωσε το άθροισμα","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_avg3","cat":"Βασικά","title":"Μέσος Όρος τριών αριθμών","level":"Εισαγωγικό","text":"Διάβασε τρεις πραγματικούς αριθμούς.\nΕκτύπωσε τον μέσο όρο τους.\n\nΠαράδειγμα: για 1.5, 2.5, 3.5 → 2.5","code":["ΠΡΟΓΡΑΜΜΑ MesosOros","ΜΕΤΑΒΛΗΤΕΣ","  ΠΡΑΓΜΑΤΙΚΕΣ: a, b, c, mo","ΑΡΧΗ","  ΔΙΑΒΑΣΕ a, b, c","  ! Υπολόγισε μέσο όρο","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_positive","cat":"Αποφάσεις","title":"Θετικός, Αρνητικός ή Μηδέν","level":"Εισαγωγικό","text":"Διάβασε έναν ακέραιο αριθμό.\nΕκτύπωσε:\n  ΘΕΤΙΚΟΣ αν είναι θετικός\n  ΑΡΝΗΤΙΚΟΣ αν είναι αρνητικός\n  ΜΗΔΕΝ αν είναι 0","code":["ΠΡΟΓΡΑΜΜΑ Prosimon","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: x","ΑΡΧΗ","  ΔΙΑΒΑΣΕ x","  ΑΝ x > 0 ΤΟΤΕ","    ΓΡΑΨΕ 'ΘΕΤΙΚΟΣ'","  ! Συμπλήρωσε τις υπόλοιπες περιπτώσεις","  ΤΕΛΟΣ_ΑΝ","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_grade","cat":"Αποφάσεις","title":"Χαρακτηρισμός Βαθμού","level":"Βασικό","text":"Διάβασε έναν ακέραιο βαθμό (0–20).\nΕκτύπωσε:\n  ΑΡΙΣΤΑ αν ≥ 18\n  ΠΟΛΥ ΚΑΛΑ αν 15–17\n  ΚΑΛΑ αν 12–14\n  ΜΕΤΡΙΑ αν 10–11\n  ΑΠΟΤΥΧΙΑ αν < 10","code":["ΠΡΟΓΡΑΜΜΑ Vathmos","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: v","ΑΡΧΗ","  ΔΙΑΒΑΣΕ v","  ! Συμπλήρωσε τις συνθήκες","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_sum_n","cat":"Επαναλήψεις","title":"Άθροισμα 1 έως Ν","level":"Βασικό","text":"Διάβασε έναν θετικό ακέραιο Ν.\nΕκτύπωσε το άθροισμα 1 + 2 + ... + Ν.","code":["ΠΡΟΓΡΑΜΜΑ AthroismaN","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, s","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  s ← 0","  ! Χρησιμοποίησε βρόχο ΓΙΑ","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_factorial","cat":"Επαναλήψεις","title":"Παραγοντικό Ν!","level":"Βασικό","text":"Διάβασε έναν μη αρνητικό ακέραιο Ν (0 ≤ Ν ≤ 12).\nΕκτύπωσε το Ν! (παραγοντικό).\n\nΥπενθύμιση: 0! = 1","code":["ΠΡΟΓΡΑΜΜΑ Paragontiko","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, fact","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  fact ← 1","  ! Χρησιμοποίησε βρόχο","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_prime","cat":"Επαναλήψεις","title":"Έλεγχος Πρώτου Αριθμού","level":"Μέτριο","text":"Διάβασε έναν ακέραιο N > 1.\nΕκτύπωσε ΠΡΩΤΟΣ αν είναι πρώτος, αλλιώς ΣΥΝΘΕΤΟΣ.","code":["ΠΡΟΓΡΑΜΜΑ ElegxosProtos","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i","  ΛΟΓΙΚΕΣ: protos","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  protos ← ΑΛΗΘΗΣ","  ! Έλεγξε αν ο n διαιρείται από κάποιο 2..n-1","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_digits","cat":"Επαναλήψεις","title":"Άθροισμα Ψηφίων","level":"Μέτριο","text":"Διάβασε έναν θετικό ακέραιο.\nΕκτύπωσε το άθροισμα των ψηφίων του.\n\nΠαράδειγμα: 1234 → 10","code":["ΠΡΟΓΡΑΜΜΑ Psifia","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, s","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  s ← 0","  ! Χρησιμοποίησε βρόχο ΟΣΟ και τελεστές DIV / MOD","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_reverse","cat":"Επαναλήψεις","title":"Ανάστροφος Αριθμού","level":"Μέτριο","text":"Διάβασε έναν θετικό ακέραιο.\nΕκτύπωσε τον αριθμό με αντεστραμμένα τα ψηφία του.\n\nΠαράδειγμα: 1234 → 4321","code":["ΠΡΟΓΡΑΜΜΑ Anastrofos","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, rev","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  rev ← 0","  ! Χρησιμοποίησε βρόχο ΟΣΟ και τελεστές DIV / MOD","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_max_array","cat":"Πίνακες","title":"Μέγιστο σε Πίνακα","level":"Βασικό","text":"Διάβασε έναν ακέραιο Ν (1 ≤ Ν ≤ 100) και στη συνέχεια\nΝ ακέραιους αριθμούς.\nΕκτύπωσε τον μέγιστο.","code":["ΠΡΟΓΡΑΜΜΑ MaxPinakas","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, maks","ΠΙΝΑΚΕΣ","  A[100]: ΑΚΕΡΑΙΕΣ","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ n","    ΔΙΑΒΑΣΕ A[i]","  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","  maks ← A[1]","  ! Βρες τον μέγιστο","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_count_pos","cat":"Πίνακες","title":"Μέτρηση θετικών & αρνητικών","level":"Βασικό","text":"Διάβασε Ν ακέραιους αριθμούς (πρώτα το Ν).\nΕκτύπωσε στην πρώτη γραμμή πόσοι είναι θετικοί (> 0)\nκαι στη δεύτερη πόσοι είναι αρνητικοί (< 0).","code":["ΠΡΟΓΡΑΜΜΑ MetrisiProsimon","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, x, pos, neg","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  pos ← 0","  neg ← 0","  ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ n","    ΔΙΑΒΑΣΕ x","    ! Μέτρησε θετικούς και αρνητικούς","  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","  ΓΡΑΨΕ pos","  ΓΡΑΨΕ neg","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_fib_nth","cat":"Πανελλήνιες","title":"Ν-οστός Αριθμός Fibonacci","level":"Μέτριο","text":"Διάβασε έναν θετικό ακέραιο Ν.\nΕκτύπωσε τον Ν-οστό αριθμό Fibonacci.\n\nF(1)=1, F(2)=1, F(3)=2, F(4)=3, F(5)=5, ...","code":["ΠΡΟΓΡΑΜΜΑ Fibonacci","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, a, b, temp, i","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  ! F(1)=1, F(2)=1, F(n)=F(n-1)+F(n-2)","  ! Υπολόγισε και εκτύπωσε τον Ν-οστό αριθμό Fibonacci","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_palindrome","cat":"Πανελλήνιες","title":"Παλίνδρομος Αριθμός","level":"Μέτριο","text":"Διάβασε έναν θετικό ακέραιο.\nΕκτύπωσε ΝΑΙ αν είναι παλίνδρομος (διαβάζεται το ίδιο\nκαι από τις δύο κατευθύνσεις), αλλιώς ΟΧΙ.\n\nΠαράδειγμα: 121 → ΝΑΙ, 123 → ΟΧΙ","code":["ΠΡΟΓΡΑΜΜΑ Palindromos","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, orig, rev","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  orig ← n","  rev ← 0","  ! Βρες τον ανάστροφο του n και σύγκρινέ τον με το orig","  ! Εκτύπωσε ΝΑΙ ή ΟΧΙ","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_primes_count","cat":"Πανελλήνιες","title":"Μέτρηση Πρώτων έως Ν","level":"Δύσκολο","text":"Διάβασε έναν ακέραιο Ν ≥ 2.\nΕκτύπωσε πόσοι πρώτοι αριθμοί υπάρχουν από 2 έως Ν (συμπεριλαμβανομένου).","code":["ΠΡΟΓΡΑΜΜΑ MetrisiProton","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, j, plithos","  ΛΟΓΙΚΕΣ: einai_protos","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  plithos ← 0","  ! Για κάθε i από 2 έως n, έλεγξε αν είναι πρώτος","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]},{"id":"ex_bubble_sort","cat":"Πανελλήνιες","title":"Ταξινόμηση Πίνακα (Bubble Sort)","level":"Δύσκολο","text":"Διάβασε Ν (1 ≤ Ν ≤ 10) και στη συνέχεια Ν ακέραιους.\nΤαξινόμησε με Bubble Sort και εκτύπωσε τους ταξινομημένους\nαριθμούς, έναν ανά γραμμή (αύξουσα σειρά).","code":["ΠΡΟΓΡΑΜΜΑ BubbleSort","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, j, temp","ΠΙΝΑΚΕΣ","  A[10]: ΑΚΕΡΑΙΕΣ","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ n","    ΔΙΑΒΑΣΕ A[i]","  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","  ! Υλοποίησε τον αλγόριθμο Bubble Sort","  ! Εκτύπωσε τον ταξινομημένο πίνακα","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"]}],"run":{"ex_digits":{"code":["ΠΡΟΓΡΑΜΜΑ Psifia","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, s","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  s <- 0","  ! Χρησιμοποίησε βρόχο ΟΣΟ και τελεστές DIV / MOD","  ΟΣΟ n > 0 ΕΠΑΝΑΛΑΒΕ","    s <- s + n MOD 10","    n <- n DIV 10","  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","  ΓΡΑΨΕ s","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"],"steps":[{"line":5,"vars":[null,null],"out":"","say":"ΔΙΑΒΑΣΕ n"},{"line":6,"vars":["472",null],"out":"","say":"s ← 0"},{"line":8,"vars":["472","0"],"out":"","say":"Ισχύει 472 > 0;"},{"line":9,"vars":["472","0"],"out":"","say":"s ← 0 + 472 MOD 10"},{"line":10,"vars":["472","2"],"out":"","say":"n ← 472 DIV 10"},{"line":8,"vars":["47","2"],"out":"","say":"Ισχύει 47 > 0;"},{"line":9,"vars":["47","2"],"out":"","say":"s ← 2 + 47 MOD 10"},{"line":10,"vars":["47","9"],"out":"","say":"n ← 47 DIV 10"},{"line":8,"vars":["4","9"],"out":"","say":"Ισχύει 4 > 0;"},{"line":9,"vars":["4","9"],"out":"","say":"s ← 9 + 4 MOD 10"},{"line":10,"vars":["4","13"],"out":"","say":"n ← 4 DIV 10"},{"line":8,"vars":["0","13"],"out":"","say":"Ισχύει 0 > 0;"},{"line":12,"vars":["0","13"],"out":"","say":"ΓΡΑΨΕ 13"},{"line":0,"vars":["0","13"],"out":"13\n","say":"Το πρόγραμμα τελείωσε."}],"names":["n","s"],"types":["INT","INT"],"input":"472","tests":[{"i":"5","got":"5","want":"5"},{"i":"123","got":"6","want":"6"},{"i":"1234","got":"10","want":"10"},{"i":"9999","got":"36","want":"36"}]},"ex_factorial":{"code":["ΠΡΟΓΡΑΜΜΑ Paragontiko","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i, fact","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  fact <- 1","  ! Χρησιμοποίησε βρόχο","  ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ n","    fact <- fact * i","  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","  ΓΡΑΨΕ fact","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"],"steps":[{"line":5,"vars":[null,null,null],"out":"","say":"ΔΙΑΒΑΣΕ n"},{"line":6,"vars":["5",null,null],"out":"","say":"fact ← 1"},{"line":8,"vars":["5","1","1"],"out":"","say":"Ισχύει 1 <= 5;"},{"line":9,"vars":["5","1","1"],"out":"","say":"fact ← 1 * 1"},{"line":8,"vars":["5","2","1"],"out":"","say":"Ισχύει 2 <= 5;"},{"line":9,"vars":["5","2","1"],"out":"","say":"fact ← 1 * 2"},{"line":8,"vars":["5","3","2"],"out":"","say":"Ισχύει 3 <= 5;"},{"line":9,"vars":["5","3","2"],"out":"","say":"fact ← 2 * 3"},{"line":8,"vars":["5","4","6"],"out":"","say":"Ισχύει 4 <= 5;"},{"line":9,"vars":["5","4","6"],"out":"","say":"fact ← 6 * 4"},{"line":8,"vars":["5","5","24"],"out":"","say":"Ισχύει 5 <= 5;"},{"line":9,"vars":["5","5","24"],"out":"","say":"fact ← 24 * 5"},{"line":8,"vars":["5","6","120"],"out":"","say":"Ισχύει 6 <= 5;"},{"line":11,"vars":["5","6","120"],"out":"","say":"ΓΡΑΨΕ 120"},{"line":0,"vars":["5","6","120"],"out":"120\n","say":"Το πρόγραμμα τελείωσε."}],"names":["n","i","fact"],"types":["INT","INT","INT"],"input":"5","tests":[{"i":"0","got":"1","want":"1"},{"i":"1","got":"1","want":"1"},{"i":"5","got":"120","want":"120"},{"i":"10","got":"3628800","want":"3628800"}],"broken":["ΠΡΟΓΡΑΜΜΑ Paragontiko","ΜΕΤΑΒΛΗΤΕΣ","  ΑΚΕΡΑΙΕΣ: n, i","ΑΡΧΗ","  ΔΙΑΒΑΣΕ n","  fact <- 1","  ! Χρησιμοποίησε βρόχο","  ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ n","    fact <- fact * i","  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","  ΓΡΑΨΕ fact","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"],"error":"Μη δηλωμένη μεταβλητή: 'fact'","errorLine":6,"declLine":3}}};
+const KEYWORDS = new Set('ΠΡΟΓΡΑΜΜΑ ΣΤΑΘΕΡΕΣ ΜΕΤΑΒΛΗΤΕΣ ΑΚΕΡΑΙΕΣ ΠΡΑΓΜΑΤΙΚΕΣ ΧΑΡΑΚΤΗΡΕΣ ΛΟΓΙΚΕΣ ΑΡΧΗ ΔΙΑΒΑΣΕ ΓΡΑΨΕ ΑΝ ΤΟΤΕ ΑΛΛΙΩΣ ΑΛΛΙΩΣ_ΑΝ ΤΕΛΟΣ_ΑΝ ΟΣΟ ΓΙΑ ΑΠΟ ΜΕΧΡΙ ΜΕ_ΒΗΜΑ ΕΠΑΝΑΛΑΒΕ ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ ΜΕΧΡΙΣ_ΟΤΟΥ ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ ΑΛΗΘΗΣ ΨΕΥΔΗΣ'.split(' '));
+const TYPES = { INT: 'ΑΚΕΡΑΙΑ', REAL: 'ΠΡΑΓΜΑΤΙΚΗ', CHAR: 'ΧΑΡΑΚΤΗΡΑΣ', BOOL: 'ΛΟΓΙΚΗ' };
+const paint = (line) => (line.match(/!.*|'[^']*'|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?|\s+|./gu) || []).map((t) => {
+  const kind = t[0] === '!' ? 'com' : t[0] === "'" ? 'str' : /^\d/.test(t) ? 'num' : OPERATORS.has(t) ? 'op' : KEYWORDS.has(t) ? 'kw' : 'ink';
+  return { t, c: `var(--${kind})`, w: kind === 'kw' || kind === 'op' ? 600 : 400 };
+});
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const OPERATORS = new Set(['DIV', 'MOD', 'ΚΑΙ', 'Ή', 'ΟΧΙ']);
+const fileName = (f) => f.code[0].split(' ')[1] + '.gls';
+
+// Τα χρώματα της εφαρμογής: themeVars στο App.tsx, glossa-dark και glossa-light στο glossaLanguage.ts
+const THEMES = {
+  dark: { edit: '#0f172a', side: '#0f1e34', bar: '#0a1628', term: '#060e1a', rule: '#1a3a5c', hover: '#152844', ink: '#dbeafe', mute: '#93c5fd', go: '#2563eb', kw: '#60a5fa', op: '#f472b6', num: '#fb923c', str: '#fbbf24', com: '#64748b', bad: '#f87171', ok: '#34d399' },
+  light: { edit: '#ffffff', side: '#f1f5f9', bar: '#ffffff', term: '#f8fafc', rule: '#cbd5e1', hover: '#e2e8f0', ink: '#0f172a', mute: '#334155', go: '#2563eb', kw: '#1d4ed8', op: '#be185d', num: '#c2410c', str: '#b45309', com: '#94a3b8', bad: '#b91c1c', ok: '#047857' },
+};
+const PICKERS = { edit: 'Φόντο', ink: 'Γράμματα', go: 'Κουμπιά', kw: 'Εντολές', op: 'Τελεστές', num: 'Αριθμοί', str: 'Κείμενα', com: 'Σχόλια' };
+const READABLE = 4.5; // ελάχιστη αντίθεση για κείμενο κατά WCAG AA
+const COLORS_KEY = 'glossa-mockup-colors';
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mix = (a, b, share) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * share).toString(16).padStart(2, '0')).join('');
+const light = (hex) => { const [r, g, b] = rgb(hex).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const clearest = (bg, options) => options.reduce((best, c) => (contrast(c, bg) > contrast(best, bg) ? c : best));
+const readable = (color, bgs, toward) => { let c = color; for (let i = 1; i <= 20 && bgs.some((bg) => contrast(c, bg) < READABLE); i += 1) c = mix(color, toward, i / 20); return c; };
+
+// Ό,τι δεν διάλεξε ο χρήστης προσαρμόζεται, ώστε να διαβάζεται πάνω στο φόντο που διάλεξε.
+function colorsFor(base, own) {
+  const edit = own.edit || THEMES[base].edit, dark = clearest(edit, ['#ffffff', '#000000']) === '#ffffff';
+  const theme = own.edit ? THEMES[dark ? 'dark' : 'light'] : THEMES[base], extreme = dark ? '#ffffff' : '#000000';
+  const all = { ...theme };
+  if (own.edit) {
+    // Σε μεσαίους τόνους οι επιφάνειες απομακρύνονται από το χρώμα των γραμμάτων, αλλιώς χάνεται η αντίθεση
+    const toward = contrast(extreme, mix(edit, extreme, 0.13)) < READABLE ? (dark ? '#000000' : '#ffffff') : extreme;
+    const surface = (share) => mix(edit, toward, share);
+    Object.assign(all, { side: surface(0.05), bar: surface(0.09), term: surface(0.03), hover: surface(0.13), rule: mix(edit, extreme, 0.25), mute: mix(edit, extreme, 0.75) });
+  }
+  Object.assign(all, own);
+  all.now = [0.24, 0.16, 0.08, 0].map((share) => mix(edit, all.go, share)).find((bg) => contrast(extreme, bg) >= READABLE);
+  if (!own.ink) all.ink = readable(theme.ink, [edit, all.now, all.hover, all.bar], extreme);
+  for (const k of ['kw', 'op', 'num', 'str', 'com', 'mute', 'bad', 'ok']) if (!own[k]) all[k] = readable(all[k], [edit, all.now, all.hover, all.bar], extreme);
+  all['on-go'] = clearest(all.go, ['#ffffff', '#0f172a']);
+  return { all, scheme: dark ? 'dark' : 'light' };
+}
+function savedColors() {
+  try {
+    const { base, own } = JSON.parse(localStorage.getItem(COLORS_KEY));
+    if (THEMES[base]) return { base, own: Object.fromEntries(Object.entries(own).filter(([k, v]) => PICKERS[k] && /^#[0-9a-f]{6}$/i.test(v))) };
+  } catch { /* τίποτα αποθηκευμένο ή ο browser δεν το επιτρέπει */ }
+  return { base: 'dark', own: {} };
+}
+const byId = (id) => DATA.files.find((f) => f.id === id);
+
+class Component extends DCLogic {
+  state = { colors: savedColors(), view: 'files', codeQuery: '', file: 'ex_digits', open: ['ex_digits', 'ex_factorial'], folders: { 'Επαναλήψεις': true }, at: { ex_digits: 6 }, stops: { ex_digits: [9] }, tested: {}, fixed: false, panel: 'terminal', palette: false, query: '' };
+
+  componentDidMount() { window.addEventListener('keydown', (e) => this.keys(e)); document.getElementById('ide').focus(); }
+  componentDidUpdate() {
+    if (this.state.palette && !this.wasOpen) document.getElementById('palette-q').focus();
+    if (!this.state.palette && this.wasOpen) document.getElementById('ide').focus();
+    this.wasOpen = this.state.palette;
+  }
+
+  program() { return DATA.run[this.state.file]; }
+  broken() { return this.state.file === 'ex_factorial' && !this.state.fixed; }
+  canRun() { return Boolean(this.program()) && !this.broken(); }
+  moveTo(index) { this.setState({ at: { ...this.state.at, [this.state.file]: index }, panel: 'terminal' }); }
+
+  run() {
+    if (!this.canRun()) return;
+    const { steps } = this.program(), stops = this.state.stops[this.state.file] || [], at = this.state.at[this.state.file];
+    let i = at === undefined || at === steps.length - 1 ? 0 : at + 1;
+    while (i < steps.length - 1 && !stops.includes(steps[i].line)) i += 1;
+    this.moveTo(i);
+  }
+  step() {
+    if (!this.canRun()) return;
+    const at = this.state.at[this.state.file], last = this.program().steps.length - 1;
+    this.moveTo(at === undefined || at === last ? 0 : at + 1);
+  }
+  stop() { this.moveTo(undefined); }
+  toggleStop(line) {
+    const { file, stops } = this.state, mine = stops[file] || [];
+    this.setState({ stops: { ...stops, [file]: mine.includes(line) ? mine.filter((n) => n !== line) : [...mine, line] } });
+  }
+  openFile(id) {
+    const { open, folders } = this.state;
+    this.setState({ file: id, open: open.includes(id) ? open : [...open, id], folders: { ...folders, [byId(id).cat]: true }, palette: false, query: '' });
+  }
+  closeFile(id) {
+    const open = this.state.open.filter((x) => x !== id);
+    if (open.length) this.setState({ open, file: this.state.file === id ? open[open.length - 1] : this.state.file });
+  }
+  runTests() { if (this.canRun()) this.setState({ panel: 'tests', tested: { ...this.state.tested, [this.state.file]: true } }); }
+  setColors(colors) { try { localStorage.setItem(COLORS_KEY, JSON.stringify(colors)); } catch { /* δουλεύει και χωρίς αποθήκευση */ } this.setState({ colors }); }
+  switchTheme() { this.setColors({ base: this.state.colors.base === 'dark' ? 'light' : 'dark', own: {} }); }
+  toggleView(id) { this.setState({ view: this.state.view === id ? '' : id }); }
+  keys(e) {
+    const now = this.program()?.steps[this.state.at[this.state.file]];
+    const action = e.key === 'F5' ? () => (e.shiftKey ? this.stop() : this.run())
+      : e.key === 'F10' ? () => this.step()
+      : e.key === 'F9' && now?.line ? () => this.toggleStop(now.line)
+      : (e.ctrlKey || e.metaKey) && e.code === 'KeyK' ? () => this.setState({ palette: true, query: '' })
+      : (e.ctrlKey || e.metaKey) && e.code === 'KeyB' ? () => this.toggleView(this.state.view || 'files')
+      : e.key === 'Escape' && this.state.palette ? () => this.setState({ palette: false }) : null;
+    if (action) { e.preventDefault(); action(); }
+  }
+
+  renderVals() {
+    const { colors, view, codeQuery, file, open, folders, at, stops, tested, fixed, panel, palette, query } = this.state;
+    const info = byId(file), prog = this.program(), broken = this.broken(), ready = this.canRun();
+    const code = broken ? prog.broken : prog ? prog.code : info.code;
+    const index = ready ? at[file] : undefined, now = index === undefined ? null : prog.steps[index], before = index > 0 ? prog.steps[index - 1] : null;
+    const ended = Boolean(now) && index === prog.steps.length - 1;
+    const problems = broken ? 1 : 0;
+    const terminal = [];
+    const print = (t, c = 'ink') => terminal.push({ t, c: `var(--${c})` });
+    if (!prog) print('Στο πρότυπο τρέχουν το «Άθροισμα Ψηφίων» και το «Παραγοντικό Ν!».', 'mute');
+    else if (broken) print('Το πρόγραμμα δεν ξεκινά, γιατί έχει ένα πρόβλημα. Δες τη γραμμή ' + prog.errorLine + '.', 'bad');
+    else if (!now) print('Πάτησε «Εκτέλεση» ή F5 για να ξεκινήσει το πρόγραμμα.', 'mute');
+    else {
+      if (index > 0) print('> ' + prog.input, 'kw');
+      now.out.split('\n').filter(Boolean).forEach((t) => print(t));
+      print(ended ? 'Το πρόγραμμα τελείωσε.' : 'Σε παύση, πριν από τη γραμμή ' + now.line + '.', ended ? 'ok' : 'mute');
+    }
+    const go = (fn) => () => { this.setState({ palette: false, query: '' }); fn(); };
+    const all = [
+      { name: 'Εκτέλεση ή συνέχεια', hint: 'F5', go: go(() => this.run()) }, { name: 'Επόμενη εντολή', hint: 'F10', go: go(() => this.step()) },
+      { name: 'Διακοπή', hint: 'Shift F5', go: go(() => this.stop()) }, { name: 'Τρέξε τα τεστ', hint: 'Εντολή', go: go(() => this.runTests()) },
+      { name: 'Σκούρο ή φωτεινό', hint: 'Εντολή', go: go(() => this.switchTheme()) }, { name: 'Διάλεξε χρώματα', hint: 'Εντολή', go: go(() => this.setState({ view: 'colors' })) },
+      ...DATA.files.map((f) => ({ name: f.title, hint: f.cat, go: () => this.openFile(f.id) }))];
+    const found = all.filter((r) => plain(r.name + ' ' + r.hint).includes(plain(query.trim())));
+    const { all: palettes, scheme } = colorsFor(colors.base, colors.own);
+    const wanted = plain(codeQuery.trim());
+    const hits = wanted ? DATA.files.flatMap((f) => (f.id === file ? code : f.code).map((text, i) => ({ text: text.trim(), where: `${f.title}, γραμμή ${i + 1}`, go: () => this.openFile(f.id) })).filter((h) => plain(h.text).includes(wanted))) : [];
+    const marks = (stops[file] || []).slice().sort((a, b) => a - b);
+    const label = { terminal: 'Τερματικό', problems: problems ? 'Προβλήματα (1)' : 'Προβλήματα', tests: tested[file] && ready ? `Τεστ ${prog.tests.length}/${prog.tests.length}` : 'Τεστ' };
+    return {
+      css: Object.entries(palettes).map(([k, v]) => `--${k}: ${v}`).join('; ') + `; --files: ${view ? 248 : 0}px; color-scheme: ${scheme}`,
+      view: Object.fromEntries(['files', 'search', 'debug', 'colors'].map((id) => [id, { on: view === id, pick: () => this.toggleView(id) }])), filesClass: view ? '' : 'shut',
+      bases: Object.entries({ dark: 'Σκούρο', light: 'Φωτεινό' }).map(([id, name]) => { const on = colors.base === id && !Object.keys(colors.own).length; return { name, on, edge: on ? 'var(--ink)' : 'var(--rule)', pick: () => this.setColors({ base: id, own: {} }) }; }),
+      pickers: Object.entries(PICKERS).map(([id, name]) => ({ name, value: palettes[id], faint: id !== 'edit' && id !== 'go' && contrast(palettes[id], palettes.edit) < READABLE, set: (e) => this.setColors({ base: colors.base, own: { ...colors.own, [id]: e.target.value } }) })),
+      resetColors: () => this.setColors({ base: 'dark', own: {} }), untouched: colors.base === 'dark' && !Object.keys(colors.own).length,
+      codeQuery, searchCode: (e) => this.setState({ codeQuery: e.target.value }), hits, hitsNote: !wanted ? 'Ψάχνει σε όλες τις ασκήσεις.' : hits.length === 1 ? '1 γραμμή' : hits.length + ' γραμμές',
+      marks: marks.map((n) => ({ n, text: code[n - 1].trim(), drop: () => this.toggleStop(n) })), path: `${info.cat} / ${info.title} / ${fileName(info)}`,
+      statusBg: now && !ended ? 'var(--go)' : 'transparent', statusFg: now && !ended ? 'var(--on-go)' : 'var(--ink)', position: now?.line ? 'Γραμμή ' + now.line : code.length + ' γραμμές',
+      run: () => this.run(), step: () => this.step(), stop: () => this.stop(), cannotRun: !ready, notStarted: !now, runLabel: now && !ended ? 'Συνέχεια' : 'Εκτέλεση',
+      folders: [...new Set(DATA.files.map((f) => f.cat))].map((name) => ({ name, open: Boolean(folders[name]), turn: folders[name] ? 90 : 0, toggle: () => this.setState({ folders: { ...folders, [name]: !folders[name] } }),
+        files: DATA.files.filter((f) => f.cat === name).map((f) => { const bad = f.id === 'ex_factorial' && !fixed; return { title: f.title, pick: () => this.openFile(f.id), on: f.id === file, bg: f.id === file ? 'var(--hover)' : 'transparent', mark: bad ? '1 λάθος' : tested[f.id] ? 'Λύθηκε' : '', markColor: bad ? 'var(--bad)' : 'var(--ok)' }; }) })),
+      tabs: open.map((id) => ({ title: fileName(byId(id)), under: id === file ? 'var(--kw)' : 'transparent', on: id === file, bg: id === file ? 'var(--edit)' : 'transparent', fg: id === file ? 'var(--ink)' : 'var(--mute)', weight: id === file ? 600 : 400, pick: () => this.openFile(id), close: () => this.closeFile(id) })),
+      lines: code.map((t, i) => { const n = i + 1, on = now?.line === n, bad = broken && n === prog.errorLine; return { n, parts: paint(t), now: on, bad, wave: bad ? 'underline wavy' : 'none', bg: on ? 'var(--now)' : 'transparent', numColor: on ? 'var(--ink)' : 'var(--mute)', numWeight: on ? 600 : 400, stop: (stops[file] || []).includes(n), toggle: () => this.toggleStop(n) }; }),
+      error: prog?.error || '', errorLine: prog?.errorLine || '', hasError: broken, noError: !broken, fix: () => this.setState({ fixed: true, panel: 'terminal' }),
+      panels: Object.keys(label).map((id) => ({ name: label[id], on: panel === id, fg: panel === id ? 'var(--ink)' : 'var(--mute)', under: panel === id ? 'var(--kw)' : 'transparent', pick: () => this.setState({ panel: id }) })),
+      onTerminal: panel === 'terminal', onProblems: panel === 'problems', onTests: panel === 'tests', terminal,
+      tests: ready ? prog.tests : [], testsDone: ready && Boolean(tested[file]), testsWaiting: !(ready && tested[file]), runTests: () => this.runTests(),
+      testsNote: broken ? 'Διόρθωσε πρώτα το πρόβλημα στη γραμμή ' + prog.errorLine + '.' : prog ? 'Το πρόγραμμα θα τρέξει με ' + prog.tests.length + ' διαφορετικές εισόδους.' : 'Στο πρότυπο τα τεστ τρέχουν σε δύο ασκήσεις.',
+      title: info.title, text: info.text, hasVars: ready,
+      vars: ready ? prog.names.map((name, i) => { const value = now ? now.vars[i] : null, changed = Boolean(before) && value !== before.vars[i]; return { name, type: TYPES[prog.types[i]], value: value ?? 'χωρίς τιμή', size: value === null ? 15 : 18, bg: changed ? 'var(--go)' : 'transparent', fg: changed ? 'var(--on-go)' : value === null ? 'var(--mute)' : 'var(--ink)' }; }) : [],
+      paused: Boolean(now), sayTitle: ended ? 'Τέλος' : 'Τώρα θα εκτελεστεί', say: now?.say || '', tip: ended ? 'Τρέξε τα τεστ για να δεις αν λύνει σωστά την άσκηση.' : 'Σκέψου το αποτέλεσμα και πάτησε F10 για να το δεις.',
+      status: broken ? 'Χρειάζεται διόρθωση' : now ? (ended ? 'Ολοκληρώθηκε' : 'Σε παύση στη γραμμή ' + now.line) : 'Έτοιμο', problemLabel: problems ? '1 πρόβλημα' : 'Κανένα πρόβλημα', problemColor: problems ? 'var(--bad)' : 'var(--mute)', showProblems: () => this.setState({ panel: 'problems' }),
+      palette, query, found, nothing: !found.length, openPalette: () => this.setState({ palette: true, query: '' }), search: (e) => this.setState({ query: e.target.value }),
+    };
+  }
+}
+</script>
+</body>
+</html>

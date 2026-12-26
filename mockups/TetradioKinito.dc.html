@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Τετράδιο στο κινητό</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#21438F}
+a{color:#FFFFFF}a:hover{color:#FFE37A}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,a:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding-top: 20px; background: #21438F; color: #16213A; font-family: Commissioner, 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.4; display: flex; flex-direction: column">
+<header style="padding: 0 16px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="background: #FBFCFE; padding: 4px; border-radius: 6px"><h1 style="margin: 0; border: 1.5px solid #21438F; border-radius: 3px; padding: 5px 14px 6px; font-size: 18px; font-weight: 700">Άθροισμα ψηφίων</h1></div>
+<a href="#kodikas" style="min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: none">Ασκήσεις</a>
+</header>
+
+<main id="kodikas" style="flex: 1; min-height: 0; background: #FBFCFE; border-radius: 6px 6px 0 0; display: flex; flex-direction: column">
+<div style="position: relative; padding-top: 8px">
+<div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 39px; width: 1.5px; background: #D9534A; z-index: 1"></div>
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="13">
+<div style="display: flex; align-items: center; height: 30px; border-bottom: 1px solid #D5E0F0; box-sizing: border-box; background: {{ l.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 15px">
+<span style="width: 40px; flex: none; box-sizing: border-box; padding-right: 9px; text-align: right; font-size: 13px; color: {{ l.numColor }}; font-weight: {{ l.numWeight }}">{{ l.n }}</span>
+<span style="display: flex; gap: 9px; white-space: nowrap; padding-left: 12px"><span style="width: {{ l.pad }}px; margin-right: -9px; flex: none"></span>
+<sc-for list="{{ l.parts }}" as="p" hint-placeholder-count="3"><span style="font-weight: {{ p.w }}; color: {{ p.c }}">{{ p.t }}</span></sc-for>
+</span>
+</div>
+</sc-for>
+</div>
+
+<div style="margin-top: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<p aria-live="polite" style="margin: 0; min-height: 72px; font-size: 17px; text-wrap: pretty"><strong>Γραμμή {{ lineNo }}.</strong> {{ say }}</p>
+<dl aria-label="Τιμές τώρα" style="margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #C9D6EA; border-radius: 6px; overflow: hidden; text-align: center; font-family: 'JetBrains Mono', Menlo, monospace">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; background: {{ c.bg }}; border-left: {{ c.edge }}px solid #C9D6EA">
+<dt style="padding: 6px 2px 0; font-size: 14px; color: #44506A">{{ c.name }}</dt>
+<dd style="margin: 0; padding: 0 2px 6px; font-size: {{ c.size }}px; line-height: 30px; font-weight: 700">{{ c.v }}</dd>
+</div>
+</sc-for>
+</dl>
+<div style="display: flex; gap: 10px">
+<button type="button" onClick="{{ back }}" disabled="{{ atStart }}" style="min-height: 56px; padding: 0 20px; border: 1.5px solid #21438F; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Πίσω</button>
+<button type="button" onClick="{{ next }}" style="flex: 1; min-height: 56px; padding: 0 12px; border: 0; border-radius: 6px; background: #21438F; color: #FFFFFF; font-size: 18px; font-weight: 700">{{ nextLabel }}</button>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const KEYWORDS = new Set(['ΠΡΟΓΡΑΜΜΑ','ΜΕΤΑΒΛΗΤΕΣ','ΑΚΕΡΑΙΕΣ:','ΑΡΧΗ','ΔΙΑΒΑΣΕ','ΟΣΟ','ΕΠΑΝΑΛΑΒΕ','MOD','DIV','ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ','ΓΡΑΨΕ','ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ']);
+const CODE = ['ΠΡΟΓΡΑΜΜΑ ΑθροισμαΨηφιων','ΜΕΤΑΒΛΗΤΕΣ','  ΑΚΕΡΑΙΕΣ: ν, ψηφιο, σ','ΑΡΧΗ','  ΔΙΑΒΑΣΕ ν','  σ <- 0','  ΟΣΟ ν > 0 ΕΠΑΝΑΛΑΒΕ','    ψηφιο <- ν MOD 10','    σ <- σ + ψηφιο','    ν <- ν DIV 10','  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ','  ΓΡΑΨΕ σ','ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'];
+const T = 'ΑΛΗΘΗΣ', F = 'ΨΕΥΔΗΣ';
+const STEPS = [
+{line:5,row:0,col:'n',v:'472',say:'Διαβάζει το ν. Εδώ δίνουμε το 472.'},
+{line:6,row:0,col:'s',v:'0',say:'Το σ ξεκινά από 0, γιατί δεν έχουμε προσθέσει τίποτα ακόμη.'},
+{line:7,row:1,col:'c',v:T,say:'Το 472 είναι μεγαλύτερο από το 0, άρα μπαίνει στην επανάληψη.'},
+{line:8,row:1,col:'p',v:'2',say:'472 MOD 10 = 2. Το υπόλοιπο με το 10 είναι το τελευταίο ψηφίο.'},
+{line:9,row:1,col:'s',v:'2',say:'0 + 2 = 2.'},
+{line:10,row:1,col:'n',v:'47',say:'472 DIV 10 = 47. Έτσι φεύγει το ψηφίο που μόλις μετρήσαμε.'},
+{line:7,row:2,col:'c',v:T,say:'Το 47 είναι μεγαλύτερο από το 0, άρα συνεχίζει.'},
+{line:8,row:2,col:'p',v:'7',say:'47 MOD 10 = 7. Το επόμενο ψηφίο.'},
+{line:9,row:2,col:'s',v:'9',say:'2 + 7 = 9.'},
+{line:10,row:2,col:'n',v:'4',say:'47 DIV 10 = 4. Μένει ένα ψηφίο.'},
+{line:7,row:3,col:'c',v:T,say:'Το 4 είναι μεγαλύτερο από το 0, άρα συνεχίζει.'},
+{line:8,row:3,col:'p',v:'4',say:'4 MOD 10 = 4.'},
+{line:9,row:3,col:'s',v:'13',say:'9 + 4 = 13.'},
+{line:10,row:3,col:'n',v:'0',say:'4 DIV 10 = 0. Δεν έμεινε άλλο ψηφίο.'},
+{line:7,row:4,col:'c',v:F,say:'Το 0 δεν είναι μεγαλύτερο από το 0, άρα η επανάληψη σταματά.'},
+{line:12,row:-1,col:'out',v:'13',say:'Εμφανίζει το σ. Το άθροισμα των ψηφίων του 472 είναι 13.'}];
+const codeLines = (current, bg) => CODE.map((raw, i) => {
+  const indent = raw.length - raw.trimStart().length;
+  const on = i + 1 === current;
+  return { n: i + 1, bg: on ? bg : 'transparent', numColor: on ? '#16213A' : '#5A6782', numWeight: on ? 700 : 400, pad: indent * 10,
+    parts: raw.trim().split(' ').map((w) => ({ t: w, w: KEYWORDS.has(w) ? 700 : 400, c: KEYWORDS.has(w) ? '#21438F' : '#16213A' })) };
+});
+class Component extends DCLogic {
+  state = { at: 8 };
+  renderVals() {
+    const at = this.state.at, now = STEPS[at], last = STEPS.length - 1;
+    const values = {};
+    STEPS.slice(0, at + 1).forEach((s) => { values[s.col] = s.v; });
+    const cells = [['p', 'ψηφιο'], ['s', 'σ'], ['n', 'ν'], ['out', 'Οθόνη']].map(([k, name], i) => ({ name, v: values[k] ?? '\u00a0', bg: now && now.col === k ? '#FFE37A' : 'transparent', edge: i ? 1 : 0, size: 20 }));
+    return {
+      lines: codeLines(now ? now.line : 0, '#FFE37A'), cells, lineNo: now ? now.line : 5,
+      say: now ? now.say : 'Πάτησε «Επόμενο βήμα» για να ξεκινήσει το πρόγραμμα.',
+      atStart: at < 0, nextLabel: at === last ? 'Από την αρχή' : 'Επόμενο βήμα',
+      next: () => this.setState({ at: at === last ? -1 : at + 1 }), back: () => this.setState({ at: Math.max(-1, at - 1) }),
+    };
+  }
+}
+</script>
+</body>
+</html>

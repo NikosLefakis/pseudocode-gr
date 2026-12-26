@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockups pseudocode.gr</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #dfe3e8; color: #1a1c20; font: 16px/1.4 system-ui, sans-serif; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 12px; background: #fff; border-bottom: 1px solid #b9c0c8; }
+  a { min-height: 40px; padding: 0 14px; display: flex; align-items: center; border-radius: 4px; color: inherit; text-decoration: none; }
+  a:hover { background: #eef0f3; }
+  a[aria-current] { background: #1a1c20; color: #fff; }
+  a:focus-visible { outline: 3px solid #2456c7; outline-offset: 1px; }
+  iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  iframe.phone { flex: none; width: 390px; height: 844px; margin: 24px auto; border-radius: 6px; }
+</style>
+</head>
+<body>
+<nav aria-label="Mockups">
+  <a href="#Ergastiri">3. Εργαστήρι (IDE)</a>
+  <a href="#Main">1. Τετράδιο, υπολογιστής</a>
+  <a href="#TetradioKinito">1. Τετράδιο, κινητό</a>
+  <a href="#Grapto">2. Γραπτό, υπολογιστής</a>
+  <a href="#GraptoKinito">2. Γραπτό, κινητό</a>
+</nav>
+<iframe title="Mockup"></iframe>
+<script>
+  const frame = document.querySelector('iframe')
+  const links = [...document.querySelectorAll('nav a')]
+  function show() {
+    const current = links.find((a) => a.hash === location.hash) ?? links[0]
+    const name = current.hash.slice(1)
+    links.forEach((a) => a === current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
+    frame.className = name.endsWith('Kinito') ? 'phone' : ''
+    frame.src = `${name}.dc.html`
+  }
+  addEventListener('hashchange', show)
+  show()
+</script>
+</body>
+</html>

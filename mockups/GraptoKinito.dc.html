@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Γραπτό στο κινητό</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=GFS+Neohellenic:wght@400;700&family=Fira+Code:wght@400;600&display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#1A1C20}a:hover{color:#4A4E57}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,a:focus-visible{outline:3px solid #2456C7;outline-offset:2px}
+.k:active{background:#FFE14D}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding-top: 20px; background: #FFFFFF; color: #1A1C20; font-family: 'GFS Neohellenic', 'Gill Sans', sans-serif; font-size: 19px; line-height: 1.35; display: flex; flex-direction: column">
+<header style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #CDD2D7">
+<div style="display: flex; align-items: center; justify-content: space-between"><h1 style="margin: 0; font-size: 24px; font-weight: 700">Θέμα Γ: η συναυλία</h1><a href="#lysi" style="min-height: 44px; display: flex; align-items: center; text-underline-offset: 5px">Εκφώνηση</a></div>
+<p style="margin: 0; text-wrap: pretty"><strong style="background: #FFE14D; border-radius: 2px; padding: 0 5px">Γ2</strong> Διάβασε κάθε παραγγελία. Αν οι θέσεις φτάνουν, δέσμευσέ τες.</p>
+</header>
+
+<main id="lysi" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column-reverse; overflow-y: auto"><div style="padding: 10px 0">
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="7">
+<div style="flex: none; display: flex; align-items: center; min-height: 30px; font-family: 'Fira Code', Menlo, monospace; font-variant-ligatures: none; font-size: 14px; background: {{ l.bg }}">
+<span style="width: 36px; flex: none; box-sizing: border-box; padding-right: 9px; text-align: right; font-size: 13px; color: #5D636D">{{ l.n }}</span>
+<span style="display: flex; flex-wrap: wrap; column-gap: 8px; align-items: center; padding-left: {{ l.pad }}px">
+<sc-for list="{{ l.parts }}" as="p" hint-placeholder-count="3"><span style="font-weight: {{ p.w }}">{{ p.t }}</span></sc-for>
+<sc-if value="{{ l.on }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 2px; height: 20px; background: #1A1C20"></span></sc-if>
+</span>
+</div>
+</sc-for>
+</div></div>
+
+<div style="flex: none; background: #E3E7EA; padding: 12px 10px 24px; display: flex; flex-direction: column; gap: 10px">
+<div role="group" aria-label="Οι μεταβλητές σου" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ names }}" as="k" hint-placeholder-count="3"><button class="k" type="button" onClick="{{ k.add }}" style="min-height: 46px; padding: 0 4px; border: 1px solid #1A1C20; border-radius: 4px; background: #FFFFFF; color: #1A1C20; font-family: 'Fira Code', Menlo, monospace; font-size: 14px">{{ k.t }}</button></sc-for>
+</div>
+<div role="group" aria-label="Εντολές" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ commands }}" as="k" hint-placeholder-count="12"><button class="k" type="button" onClick="{{ k.add }}" style="min-height: 46px; padding: 0 2px; border: 0; border-radius: 4px; background: #FFFFFF; color: #1A1C20; font-family: 'Fira Code', Menlo, monospace; font-variant-ligatures: none; font-size: 14px; font-weight: 600">{{ k.t }}</button></sc-for>
+</div>
+<div role="group" aria-label="Σύμβολα" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ symbols }}" as="k" hint-placeholder-count="7"><button class="k" type="button" onClick="{{ k.add }}" style="min-height: 46px; padding: 0; border: 0; border-radius: 4px; background: #FFFFFF; color: #1A1C20; font-family: 'Fira Code', Menlo, monospace; font-variant-ligatures: none; font-size: 16px; font-weight: 600">{{ k.t }}</button></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1.4fr 1.4fr; gap: 6px">
+<button type="button" onClick="{{ erase }}" style="min-height: 50px; padding: 0; border: 1px solid #6B717B; border-radius: 4px; background: transparent; color: #1A1C20">Σβήσε</button>
+<button type="button" onClick="{{ enter }}" style="min-height: 50px; padding: 0; border: 1px solid #6B717B; border-radius: 4px; background: transparent; color: #1A1C20">Νέα γραμμή</button>
+<button type="button" style="min-height: 50px; padding: 0; border: 0; border-radius: 4px; background: #1A1C20; color: #FFFFFF; font-weight: 700">Εκτέλεση</button>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const KEYWORDS = new Set(['ΠΡΟΓΡΑΜΜΑ','ΣΤΑΘΕΡΕΣ','ΜΕΤΑΒΛΗΤΕΣ','ΑΚΕΡΑΙΕΣ:','ΑΡΧΗ','ΔΙΑΒΑΣΕ','ΟΣΟ','ΚΑΙ','Ή','ΓΙΑ','ΑΠΟ','ΜΕΧΡΙ','ΕΠΑΝΑΛΑΒΕ','ΑΝ','ΤΟΤΕ','ΑΛΛΙΩΣ','ΤΕΛΟΣ_ΑΝ','DIV','MOD','ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ','ΓΡΑΨΕ','ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ']);
+const toParts = (text) => text.trim().split(' ').filter(Boolean).map((t) => ({ t, w: KEYWORDS.has(t) ? 600 : 400 }));
+const OPENERS = ['ΟΣΟ', 'ΓΙΑ', 'ΑΝ', 'ΑΛΛΙΩΣ'], CLOSERS = ['ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΤΕΛΟΣ_ΑΝ', 'ΑΛΛΙΩΣ'];
+const SECTIONS = ['ΠΡΟΓΡΑΜΜΑ', 'ΣΤΑΘΕΡΕΣ', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΡΧΗ'];
+const START = ['ΠΡΟΓΡΑΜΜΑ Συναυλια', 'ΣΤΑΘΕΡΕΣ', 'ΘΕΣΕΙΣ = 200', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΚΕΡΑΙΕΣ: ελευθερες, εισιτηρια, δεκτες', 'ΑΡΧΗ', 'ελευθερες <- ΘΕΣΕΙΣ', 'δεκτες <- 0', 'ΔΙΑΒΑΣΕ εισιτηρια', 'ΟΣΟ εισιτηρια <> 0 ΚΑΙ ελευθερες > 0 ΕΠΑΝΑΛΑΒΕ', 'ΑΝ εισιτηρια <= ελευθερες ΤΟΤΕ', 'ελευθερες <-'];
+class Component extends DCLogic {
+  state = { code: START };
+  renderVals() {
+    const code = this.state.code;
+    const edit = (fn) => () => { const next = [...code]; fn(next); this.setState({ code: next }); };
+    const add = (t) => ({ t, add: edit((c) => { c[c.length - 1] = (c[c.length - 1] + ' ' + t).trim(); }) });
+    let depth = 1;
+    const lines = code.map((text, i) => {
+      const first = text.trim().split(' ')[0];
+      if (CLOSERS.includes(first)) depth = Math.max(1, depth - 1);
+      const at = SECTIONS.includes(first) ? 0 : depth;
+      if (OPENERS.includes(first)) depth += 1;
+      const on = i === code.length - 1;
+      return { n: i + 1, pad: 8 + at * 14, parts: toParts(text), on, bg: on ? '#FFF3B0' : 'transparent' };
+    });
+    return {
+      lines, names: ['ελευθερες', 'εισιτηρια', 'δεκτες'].map(add),
+      commands: ['ΔΙΑΒΑΣΕ', 'ΓΡΑΨΕ', 'ΑΝ', 'ΤΟΤΕ', 'ΑΛΛΙΩΣ', 'ΤΕΛΟΣ_ΑΝ', 'ΟΣΟ', 'ΓΙΑ', 'ΚΑΙ', 'Ή', 'DIV', 'MOD'].map(add),
+      symbols: ['<-', '+', '-', '=', '<>', '<=', '0'].map(add),
+      erase: edit((c) => { const last = c[c.length - 1].trim(); if (last) c[c.length - 1] = last.split(' ').slice(0, -1).join(' '); else if (c.length > 1) c.pop(); }),
+      enter: edit((c) => { if (c[c.length - 1].trim()) c.push(''); }),
+    };
+  }
+}
+</script>
+</body>
+</html>

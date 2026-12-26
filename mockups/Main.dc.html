@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Τετράδιο: εκτέλεση βήμα βήμα</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#21438F}
+a{color:#21438F}a:hover{color:#16213A}
+button,input{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+.next:hover{background:#16213A}
+.quiet:hover{background:#E8EEF8}
+.tt{border-collapse:separate;border-spacing:0;overflow:clip}
+.tt th,.tt td{border-bottom:1px solid #C9D6EA}
+.tt td+td,.tt th+th,.tt th+td{border-left:1px solid #C9D6EA}
+.tt tbody tr:last-child th,.tt tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 24px 32px 32px; background: #21438F; color: #16213A; font-family: Commissioner, 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.45; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px">
+<div style="background: #FBFCFE; padding: 5px; border-radius: 6px">
+<div style="border: 1.5px solid #21438F; border-radius: 3px; padding: 8px 20px 9px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px">
+<span style="font-weight: 700; color: #21438F">pseudocode.gr</span>
+<h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">Άθροισμα ψηφίων</h1>
+</div>
+</div>
+<nav aria-label="Κύριο μενού" style="display: flex; flex-wrap: wrap; gap: 4px 28px">
+<a href="#askisi" style="color: #FFFFFF; font-weight: 600; min-height: 44px; display: flex; align-items: center; text-underline-offset: 6px">Ασκήσεις</a>
+<a href="#askisi" style="color: #FFFFFF; font-weight: 600; min-height: 44px; display: flex; align-items: center; text-decoration: none">Δικό μου πρόγραμμα</a>
+<a href="#askisi" style="color: #FFFFFF; font-weight: 600; min-height: 44px; display: flex; align-items: center; text-decoration: none">Εντολές</a>
+</nav>
+</header>
+
+<main id="askisi" style="display: flex; flex-wrap: wrap; align-items: stretch; flex-grow: 1; gap: 2px">
+
+<section aria-label="Πρόγραμμα" style="flex: 5 1 460px; min-width: 0; box-sizing: border-box; background: #FBFCFE; border-radius: 6px 0 0 6px; padding: 28px 0 28px; display: flex; flex-direction: column; gap: 20px">
+<p style="margin: 0; padding: 0 28px 0 76px; max-width: 46ch; text-wrap: pretty">Διάβασε έναν θετικό ακέραιο και εμφάνισε το άθροισμα των ψηφίων του.</p>
+<div style="position: relative; overflow-x: auto; border-top: 1px solid #D5E0F0">
+<div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 59px; width: 1.5px; background: #D9534A; z-index: 1"></div>
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="13">
+<div style="display: flex; align-items: center; height: 36px; border-bottom: 1px solid #D5E0F0; box-sizing: border-box; background: {{ l.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px">
+<span style="width: 60px; flex: none; box-sizing: border-box; padding-right: 14px; text-align: right; font-size: 14px; color: {{ l.numColor }}; font-weight: {{ l.numWeight }}">{{ l.n }}</span>
+<span style="display: flex; gap: 10px; white-space: nowrap; padding-left: 16px; padding-right: 20px"><span style="width: {{ l.pad }}px; margin-right: -10px; flex: none"></span>
+<sc-for list="{{ l.parts }}" as="p" hint-placeholder-count="3"><span style="font-weight: {{ p.w }}; color: {{ p.c }}">{{ p.t }}</span></sc-for>
+</span>
+</div>
+</sc-for>
+</div>
+<div style="padding: 0 28px 0 76px; display: flex; flex-wrap: wrap; gap: 8px 12px">
+<button class="quiet" type="button" style="min-height: 44px; padding: 0 18px; border: 1.5px solid #21438F; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Αλλαγή κώδικα</button>
+<button class="quiet" type="button" style="min-height: 44px; padding: 0 18px; border: 1.5px solid #21438F; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Άλλη τιμή για το ν</button>
+</div>
+</section>
+
+<section aria-label="Πίνακας τιμών" style="flex: 6 1 520px; min-width: 0; box-sizing: border-box; background: #FBFCFE; border-radius: 0 6px 6px 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px">
+<h2 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">Πίνακας τιμών</h2>
+<div role="group" aria-label="Ποιος συμπληρώνει τον πίνακα" style="display: flex; border: 1.5px solid #21438F; border-radius: 6px; overflow: hidden">
+<button type="button" onClick="{{ showMode }}" aria-pressed="{{ isShow }}" style="min-height: 44px; padding: 0 16px; border: 0; background: {{ showBg }}; color: {{ showFg }}; font-weight: 600">Δείξε μου</button>
+<button type="button" onClick="{{ tryMode }}" aria-pressed="{{ isTry }}" style="min-height: 44px; padding: 0 16px; border: 0; background: {{ tryBg }}; color: {{ tryFg }}; font-weight: 600">Το συμπληρώνω εγώ</button>
+</div>
+</div>
+
+<div style="overflow-x: auto">
+<table class="tt" style="width: 100%; min-width: 480px; border: 1px solid #C9D6EA; border-radius: 6px; font-variant-numeric: tabular-nums">
+<thead><tr>
+<th scope="col" style="width: 28%; padding: 10px 14px; text-align: left; font-size: 15px; font-weight: 600; background: #E8EEF8">Επανάληψη</th>
+<th scope="col" style="width: 21%; padding: 10px 14px; text-align: center; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px; background: #E8EEF8">ν &gt; 0</th>
+<th scope="col" style="width: 17%; padding: 10px 14px; text-align: center; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px; background: #E8EEF8">ψηφιο</th>
+<th scope="col" style="width: 17%; padding: 10px 14px; text-align: center; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px; background: #E8EEF8">σ</th>
+<th scope="col" style="width: 17%; padding: 10px 14px; text-align: center; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 16px; background: #E8EEF8">ν</th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row" style="padding: 5px 14px; text-align: left; font-weight: 500">Πριν ξεκινήσει</th>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r0.c.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 15px; font-weight: 700">{{ r0.c.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r0.p.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r0.p.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r0.s.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r0.s.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r0.n.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r0.n.t }}</div></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 5px 14px; text-align: left; font-weight: 500">1η</th>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r1.c.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 15px; font-weight: 700">{{ r1.c.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r1.p.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r1.p.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r1.s.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r1.s.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r1.n.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r1.n.t }}</div></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 5px 14px; text-align: left; font-weight: 500">2η</th>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r2.c.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 15px; font-weight: 700">{{ r2.c.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r2.p.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r2.p.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r2.s.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r2.s.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r2.n.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r2.n.t }}</div></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 5px 14px; text-align: left; font-weight: 500">3η</th>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r3.c.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 15px; font-weight: 700">{{ r3.c.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r3.p.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r3.p.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r3.s.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r3.s.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r3.n.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r3.n.t }}</div></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 5px 14px; text-align: left; font-weight: 500">4η</th>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r4.c.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 15px; font-weight: 700">{{ r4.c.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r4.p.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r4.p.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r4.s.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r4.s.t }}</div></td>
+<td style="padding: 5px; text-align: center"><div style="min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: {{ r4.n.bg }}; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px; font-weight: 700">{{ r4.n.t }}</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 16px; border-radius: 6px; background: #16213A; color: #FFFFFF">
+<span style="font-size: 15px; color: #C9D6EA">Οθόνη</span>
+<span style="font-family: 'JetBrains Mono', Menlo, monospace; font-size: 18px; font-weight: 700">{{ screen }}</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ isShow }}" hint-placeholder-val="{{ true }}">
+<p aria-live="polite" style="margin: 0; font-size: 19px; min-height: 56px; text-wrap: pretty"><strong>Γραμμή {{ lineNo }}.</strong> {{ say }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button class="next" type="button" onClick="{{ next }}" disabled="{{ atEnd }}" style="min-height: 52px; padding: 0 28px; border: 0; border-radius: 6px; background: #21438F; color: #FFFFFF; font-size: 18px; font-weight: 700">Επόμενο βήμα</button>
+<button class="quiet" type="button" onClick="{{ back }}" disabled="{{ atStart }}" style="min-height: 52px; padding: 0 18px; border: 0; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Πίσω</button>
+<button class="quiet" type="button" onClick="{{ finish }}" disabled="{{ atEnd }}" style="min-height: 52px; padding: 0 18px; border: 0; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Ως το τέλος</button>
+<button class="quiet" type="button" onClick="{{ restart }}" style="min-height: 52px; padding: 0 18px; border: 0; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Από την αρχή</button>
+</div>
+</sc-if>
+<sc-if value="{{ isAsking }}" hint-placeholder-val="{{ false }}">
+<form onSubmit="{{ check }}" style="display: flex; flex-direction: column; gap: 12px">
+<label for="timi" style="font-size: 19px; font-weight: 600">{{ question }}</label>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<input id="timi" autocomplete="off" value="{{ guess }}" onChange="{{ type }}" style="width: 160px; height: 52px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid #5A6782; border-radius: 6px; background: #FFFFFF; color: #16213A; font-family: 'JetBrains Mono', Menlo, monospace; font-size: 19px">
+<button class="next" type="submit" style="min-height: 52px; padding: 0 28px; border: 0; border-radius: 6px; background: #21438F; color: #FFFFFF; font-size: 18px; font-weight: 700">Έλεγχος</button>
+<button class="quiet" type="button" onClick="{{ next }}" style="min-height: 52px; padding: 0 18px; border: 0; border-radius: 6px; background: transparent; color: #21438F; font-weight: 600">Δεν ξέρω, δείξε μου</button>
+</div>
+<p aria-live="polite" style="margin: 0; min-height: 25px; color: {{ replyColor }}; font-weight: 500">{{ reply }}</p>
+</form>
+</sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 19px"><strong>Τέλος.</strong> Συμπλήρωσες όλο τον πίνακα. Το πρόγραμμα εμφανίζει 13.</p>
+<button class="next" type="button" onClick="{{ restart }}" style="align-self: flex-start; min-height: 52px; padding: 0 28px; border: 0; border-radius: 6px; background: #21438F; color: #FFFFFF; font-size: 18px; font-weight: 700">Πάμε ξανά</button>
+</sc-if>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":840}}'>
+const KEYWORDS = new Set(['ΠΡΟΓΡΑΜΜΑ','ΜΕΤΑΒΛΗΤΕΣ','ΑΚΕΡΑΙΕΣ:','ΑΡΧΗ','ΔΙΑΒΑΣΕ','ΟΣΟ','ΕΠΑΝΑΛΑΒΕ','MOD','DIV','ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ','ΓΡΑΨΕ','ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ']);
+const CODE = ['ΠΡΟΓΡΑΜΜΑ ΑθροισμαΨηφιων','ΜΕΤΑΒΛΗΤΕΣ','  ΑΚΕΡΑΙΕΣ: ν, ψηφιο, σ','ΑΡΧΗ','  ΔΙΑΒΑΣΕ ν','  σ <- 0','  ΟΣΟ ν > 0 ΕΠΑΝΑΛΑΒΕ','    ψηφιο <- ν MOD 10','    σ <- σ + ψηφιο','    ν <- ν DIV 10','  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ','  ΓΡΑΨΕ σ','ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'];
+const T = 'ΑΛΗΘΗΣ', F = 'ΨΕΥΔΗΣ';
+const STEPS = [
+{line:5,row:0,col:'n',v:'472',say:'Διαβάζει το ν. Εδώ δίνουμε το 472.'},
+{line:6,row:0,col:'s',v:'0',say:'Το σ ξεκινά από 0, γιατί δεν έχουμε προσθέσει τίποτα ακόμη.'},
+{line:7,row:1,col:'c',v:T,say:'Το 472 είναι μεγαλύτερο από το 0, άρα μπαίνει στην επανάληψη.'},
+{line:8,row:1,col:'p',v:'2',say:'472 MOD 10 = 2. Το υπόλοιπο με το 10 είναι το τελευταίο ψηφίο.'},
+{line:9,row:1,col:'s',v:'2',say:'0 + 2 = 2.'},
+{line:10,row:1,col:'n',v:'47',say:'472 DIV 10 = 47. Έτσι φεύγει το ψηφίο που μόλις μετρήσαμε.'},
+{line:7,row:2,col:'c',v:T,say:'Το 47 είναι μεγαλύτερο από το 0, άρα συνεχίζει.'},
+{line:8,row:2,col:'p',v:'7',say:'47 MOD 10 = 7. Το επόμενο ψηφίο.'},
+{line:9,row:2,col:'s',v:'9',say:'2 + 7 = 9.'},
+{line:10,row:2,col:'n',v:'4',say:'47 DIV 10 = 4. Μένει ένα ψηφίο.'},
+{line:7,row:3,col:'c',v:T,say:'Το 4 είναι μεγαλύτερο από το 0, άρα συνεχίζει.'},
+{line:8,row:3,col:'p',v:'4',say:'4 MOD 10 = 4.'},
+{line:9,row:3,col:'s',v:'13',say:'9 + 4 = 13.'},
+{line:10,row:3,col:'n',v:'0',say:'4 DIV 10 = 0. Δεν έμεινε άλλο ψηφίο.'},
+{line:7,row:4,col:'c',v:F,say:'Το 0 δεν είναι μεγαλύτερο από το 0, άρα η επανάληψη σταματά.'},
+{line:12,row:-1,col:'out',v:'13',say:'Εμφανίζει το σ. Το άθροισμα των ψηφίων του 472 είναι 13.'}];
+const codeLines = (current, bg) => CODE.map((raw, i) => {
+  const indent = raw.length - raw.trimStart().length;
+  const on = i + 1 === current;
+  return { n: i + 1, bg: on ? bg : 'transparent', numColor: on ? '#16213A' : '#5A6782', numWeight: on ? 700 : 400, pad: indent * 10,
+    parts: raw.trim().split(' ').map((w) => ({ t: w, w: KEYWORDS.has(w) ? 700 : 400, c: KEYWORDS.has(w) ? '#21438F' : '#16213A' })) };
+});
+class Component extends DCLogic {
+  state = { at: 7, mode: 'show', guess: '', reply: '', ok: false };
+  go(at, extra) { this.setState({ at: Math.max(-1, Math.min(STEPS.length - 1, at)), guess: '', reply: '', ok: false, ...extra }); }
+  renderVals() {
+    const { at, mode, guess, reply, ok } = this.state;
+    const trying = mode === 'try', pending = STEPS[at + 1], now = STEPS[at];
+    const atEnd = at === STEPS.length - 1;
+    const rows = [0, 1, 2, 3, 4].map(() => ({}));
+    rows.forEach((r) => ['c', 'p', 's', 'n'].forEach((c) => { r[c] = { t: '\u00a0', bg: 'transparent', ring: 'transparent' }; }));
+    STEPS.slice(0, at + 1).forEach((s, i) => { if (s.row >= 0) rows[s.row][s.col] = { t: s.v, bg: !trying && i === at ? '#FFE37A' : 'transparent', ring: 'transparent' }; });
+    if (trying && pending && pending.row >= 0) rows[pending.row][pending.col] = { t: '?', bg: '#FFE37A', ring: '#16213A' };
+    const names = { p: 'ψηφιο', s: 'σ', n: 'ν' };
+    const ask = !pending ? '' : pending.col === 'c' ? 'Γραμμή 7: η συνθήκη ν > 0 είναι ΑΛΗΘΗΣ ή ΨΕΥΔΗΣ;' : pending.col === 'out' ? 'Γραμμή 12: τι θα εμφανίσει η οθόνη;' : `Γραμμή ${pending.line}: ποια τιμή παίρνει το ${names[pending.col]};`;
+    const clean = (s) => s.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return {
+      r0: rows[0], r1: rows[1], r2: rows[2], r3: rows[3], r4: rows[4],
+      lines: codeLines(trying ? (pending ? pending.line : 0) : (now ? now.line : 0), '#FFE37A'),
+      isShow: !trying, isTry: trying, isAsking: trying && !atEnd, isDone: trying && atEnd,
+      showBg: trying ? '#FBFCFE' : '#21438F', showFg: trying ? '#21438F' : '#FFFFFF', tryBg: trying ? '#21438F' : '#FBFCFE', tryFg: trying ? '#FFFFFF' : '#21438F',
+      lineNo: now ? now.line : 5, say: now ? now.say : 'Πάτησε «Επόμενο βήμα» για να ξεκινήσει το πρόγραμμα.',
+      screen: atEnd ? '13' : '\u00a0', atEnd, atStart: at < 0, question: ask, guess, reply, replyColor: ok ? '#0B5E3C' : '#A32018',
+      next: () => this.go(at + 1), back: () => this.go(at - 1), finish: () => this.go(STEPS.length - 1), restart: () => this.go(-1),
+      showMode: () => this.go(at, { mode: 'show' }), tryMode: () => this.go(at, { mode: 'try' }),
+      type: (e) => this.setState({ guess: e.target.value, reply: '' }),
+      check: (e) => { e.preventDefault(); if (!guess.trim()) return this.setState({ reply: 'Γράψε πρώτα μια τιμή.', ok: false });
+        if (clean(guess) === clean(pending.v)) this.go(at + 1, { reply: 'Σωστά. ' + pending.say, ok: true });
+        else this.setState({ ok: false, reply: 'Όχι ακόμη. Κοίτα τη γραμμή ' + pending.line + ' και τις τελευταίες τιμές στον πίνακα.' }); },
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Γραπτό: Θέμα Γ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=GFS+Neohellenic:wght@400;700&family=Fira+Code:wght@400;600&display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#1A1C20}a:hover{color:#4A4E57}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #2456C7;outline-offset:2px}
+.erotima:hover{background:#F1F3F5}
+.kyrio:hover{background:#3A3E46}
+.deftero:hover{background:#E3E7EA}
+mark{color:inherit;border-radius:2px;padding:1px 2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #FFFFFF; color: #1A1C20; font-family: 'GFS Neohellenic', 'Gill Sans', sans-serif; font-size: 21px; line-height: 1.4; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 48px; padding: 14px 40px; border-bottom: 1px solid #CDD2D7">
+<span style="font-weight: 700; font-size: 23px">pseudocode.gr</span>
+<nav aria-label="Θέματα" style="display: flex; flex-wrap: wrap; gap: 4px 12px">
+<a href="#thema" style="min-height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-decoration: none"><strong style="font-size: 30px; line-height: 1">Α</strong> Θεωρία</a>
+<a href="#thema" style="min-height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-decoration: none"><strong style="font-size: 30px; line-height: 1">Β</strong> Πίνακας τιμών</a>
+<a href="#thema" aria-current="page" style="min-height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-decoration: none; background: #FFE14D; border-radius: 3px"><strong style="font-size: 30px; line-height: 1">Γ</strong> Πρόγραμμα</a>
+<a href="#thema" style="min-height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-decoration: none"><strong style="font-size: 30px; line-height: 1">Δ</strong> Πίνακες και υποπρογράμματα</a>
+</nav>
+</header>
+
+<main id="thema" style="flex-grow: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<section aria-label="Εκφώνηση" style="flex: 5 1 440px; min-width: 0; box-sizing: border-box; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 20px">
+<h1 style="margin: 0; font-size: 34px; line-height: 1.15; font-weight: 700">Θέμα Γ: η συναυλία</h1>
+<p style="margin: 0; max-width: 56ch; text-wrap: pretty">Το σχολείο οργανώνει συναυλία σε αίθουσα με <mark style="background: {{ given }}">200 θέσεις</mark>. Κάθε παραγγελία ζητά <mark style="background: {{ given }}">έναν θετικό αριθμό εισιτηρίων</mark>. Να γράψετε πρόγραμμα σε ΓΛΩΣΣΑ το οποίο:</p>
+<ol style="margin: 0 -12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px">
+<li><button class="erotima" type="button" onClick="{{ q1.pick }}" aria-pressed="{{ q1.on }}" style="width: 100%; box-sizing: border-box; padding: 12px; border: 0; border-radius: 4px; background: transparent; color: #1A1C20; text-align: left; display: flex; gap: 14px; align-items: flex-start">
+<strong style="flex: none; padding: 0 6px; border-radius: 2px; background: {{ q1.bg }}">Γ1</strong>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="text-wrap: pretty">Περιλαμβάνει κατάλληλο τμήμα δηλώσεων.</span>
+<span style="display: flex; justify-content: space-between; gap: 12px; font-size: 19px">
+<sc-if value="{{ q1.ok }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 6px; color: #0B5E3C; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#0B5E3C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10.5l4 4 8-9"></path></svg>Σωστό</span></sc-if>
+<sc-if value="{{ q1.bad }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 6px; color: #A32018; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#A32018" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 4v7M10 15.5v.1"></path></svg>Θέλει διόρθωση</span></sc-if>
+<span style="margin-left: auto; color: #4A4E57">Μονάδες 2</span></span></span>
+</button></li>
+<li><button class="erotima" type="button" onClick="{{ q2.pick }}" aria-pressed="{{ q2.on }}" style="width: 100%; box-sizing: border-box; padding: 12px; border: 0; border-radius: 4px; background: transparent; color: #1A1C20; text-align: left; display: flex; gap: 14px; align-items: flex-start">
+<strong style="flex: none; padding: 0 6px; border-radius: 2px; background: {{ q2.bg }}">Γ2</strong>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="text-wrap: pretty">Διαβάζει πόσα εισιτήρια ζητά κάθε παραγγελία. Αν οι θέσεις φτάνουν, τις δεσμεύει. Αλλιώς εμφανίζει «Δεν επαρκούν οι θέσεις».</span>
+<span style="display: flex; justify-content: space-between; gap: 12px; font-size: 19px">
+<sc-if value="{{ q2.ok }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 6px; color: #0B5E3C; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#0B5E3C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10.5l4 4 8-9"></path></svg>Σωστό</span></sc-if>
+<sc-if value="{{ q2.bad }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 6px; color: #A32018; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#A32018" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 4v7M10 15.5v.1"></path></svg>Θέλει διόρθωση</span></sc-if>
+<span style="margin-left: auto; color: #4A4E57">Μονάδες 6</span></span></span>
+</button></li>
+<li><button class="erotima" type="button" onClick="{{ q3.pick }}" aria-pressed="{{ q3.on }}" style="width: 100%; box-sizing: border-box; padding: 12px; border: 0; border-radius: 4px; background: transparent; color: #1A1C20; text-align: left; display: flex; gap: 14px; align-items: flex-start">
+<strong style="flex: none; padding: 0 6px; border-radius: 2px; background: {{ q3.bg }}">Γ3</strong>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="text-wrap: pretty">Σταματά όταν δοθεί ο αριθμός 0 ή όταν γεμίσει η αίθουσα.</span>
+<span style="display: flex; justify-content: space-between; gap: 12px; font-size: 19px">
+<sc-if value="{{ q3.ok }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 6px; color: #0B5E3C; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#0B5E3C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10.5l4 4 8-9"></path></svg>Σωστό</span></sc-if>
+<sc-if value="{{ q3.bad }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 6px; color: #A32018; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#A32018" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 4v7M10 15.5v.1"></path></svg>Θέλει διόρθωση</span></sc-if>
+<span style="margin-left: auto; color: #4A4E57">Μονάδες 6</span></span></span>
+</button></li>
+<li><button class="erotima" type="button" onClick="{{ q4.pick }}" aria-pressed="{{ q4.on }}" style="width: 100%; box-sizing: border-box; padding: 12px; border: 0; border-radius: 4px; background: transparent; color: #1A1C20; text-align: left; display: flex; gap: 14px; align-items: flex-start">
+<strong style="flex: none; padding: 0 6px; border-radius: 2px; background: {{ q4.bg }}">Γ4</strong>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="text-wrap: pretty">Εμφανίζει πόσες παραγγελίες έγιναν δεκτές και πόσες θέσεις έμειναν.</span>
+<span style="display: flex; justify-content: space-between; gap: 12px; font-size: 19px">
+<sc-if value="{{ q4.ok }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 6px; color: #0B5E3C; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#0B5E3C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10.5l4 4 8-9"></path></svg>Σωστό</span></sc-if>
+<sc-if value="{{ q4.bad }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 6px; color: #A32018; font-weight: 700"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#A32018" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 4v7M10 15.5v.1"></path></svg>Θέλει διόρθωση</span></sc-if>
+<span style="margin-left: auto; color: #4A4E57">Μονάδες 6</span></span></span>
+</button></li>
+</ol>
+<button class="deftero" type="button" onClick="{{ toggleGiven }}" aria-pressed="{{ givenOn }}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 1px solid #6B717B; border-radius: 4px; background: #FFFFFF; color: #1A1C20">{{ givenLabel }}</button>
+</section>
+
+<section aria-label="Η λύση σου" style="flex: 7 1 560px; min-width: 0; box-sizing: border-box; background: #F1F3F5; padding: 24px 40px 40px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px">
+<h2 style="margin: 0; font-size: 24px; font-weight: 700">Η λύση σου</h2>
+<div style="display: flex; gap: 10px">
+<button class="deftero" type="button" style="min-height: 48px; padding: 0 20px; border: 1px solid #6B717B; border-radius: 4px; background: transparent; color: #1A1C20">Εκτέλεση</button>
+<button class="kyrio" type="button" onClick="{{ showProblem }}" style="min-height: 48px; padding: 0 24px; border: 0; border-radius: 4px; background: #1A1C20; color: #FFFFFF; font-weight: 700">Έλεγχος λύσης</button>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #CDD2D7; border-radius: 4px; padding: 10px 0; overflow-x: auto">
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="21">
+<div style="display: flex; align-items: center; height: 26px; font-family: 'Fira Code', Menlo, monospace; font-variant-ligatures: none; font-size: 15.5px">
+<span style="width: 52px; flex: none; box-sizing: border-box; padding-right: 14px; text-align: right; font-size: 13.5px; color: #5D636D">{{ l.n }}</span>
+<span style="display: flex; gap: 9px; align-items: center; height: 26px; white-space: nowrap; margin-left: {{ l.pad }}px; padding: 0 6px; background: {{ l.bg }}; text-decoration: {{ l.line }}; text-decoration-color: #B3261E; text-underline-offset: 5px">
+<sc-for list="{{ l.parts }}" as="p" hint-placeholder-count="3"><span style="font-weight: {{ p.w }}">{{ p.t }}</span></sc-for>
+</span>
+</div>
+</sc-for>
+</div>
+
+<div aria-live="polite" style="display: flex; flex-direction: column; gap: 14px; min-height: 230px">
+<h3 style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; text-wrap: balance">{{ title }}</h3>
+<p style="margin: 0; max-width: 62ch; text-wrap: pretty">{{ body }}</p>
+<sc-if value="{{ hasHint }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; max-width: 62ch; text-wrap: pretty"><strong>Υπόδειξη:</strong> {{ hint }}</p></sc-if>
+<sc-if value="{{ isOpen }}" hint-placeholder-val="{{ true }}">
+<button class="kyrio" type="button" onClick="{{ help }}" style="align-self: flex-start; min-height: 48px; padding: 0 24px; border: 0; border-radius: 4px; background: #1A1C20; color: #FFFFFF; font-weight: 700">{{ helpLabel }}</button>
+</sc-if>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1010}}'>
+const KEYWORDS = new Set(['ΠΡΟΓΡΑΜΜΑ','ΣΤΑΘΕΡΕΣ','ΜΕΤΑΒΛΗΤΕΣ','ΑΚΕΡΑΙΕΣ:','ΑΡΧΗ','ΔΙΑΒΑΣΕ','ΟΣΟ','ΚΑΙ','Ή','ΓΙΑ','ΑΠΟ','ΜΕΧΡΙ','ΕΠΑΝΑΛΑΒΕ','ΑΝ','ΤΟΤΕ','ΑΛΛΙΩΣ','ΤΕΛΟΣ_ΑΝ','DIV','MOD','ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ','ΓΡΑΨΕ','ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ']);
+const toParts = (text) => text.trim().split(' ').filter(Boolean).map((t) => ({ t, w: KEYWORDS.has(t) ? 600 : 400 }));
+const HEAD = ['ΠΡΟΓΡΑΜΜΑ Συναυλια','ΣΤΑΘΕΡΕΣ','  ΘΕΣΕΙΣ = 200','ΜΕΤΑΒΛΗΤΕΣ','  ΑΚΕΡΑΙΕΣ: ελευθερες, εισιτηρια, δεκτες','ΑΡΧΗ','  ελευθερες <- ΘΕΣΕΙΣ','  δεκτες <- 0','  ΔΙΑΒΑΣΕ εισιτηρια','  ΟΣΟ εισιτηρια <> 0 ΚΑΙ ελευθερες > 0 ΕΠΑΝΑΛΑΒΕ','    ΑΝ εισιτηρια <= ελευθερες ΤΟΤΕ','      ελευθερες <- ελευθερες - εισιτηρια','      δεκτες <- δεκτες + 1','    ΑΛΛΙΩΣ',"      ΓΡΑΨΕ 'Δεν επαρκούν οι θέσεις'",'    ΤΕΛΟΣ_ΑΝ'];
+const TAIL = ['  ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ',"  ΓΡΑΨΕ 'Δεκτές παραγγελίες:', δεκτες","  ΓΡΑΨΕ 'Θέσεις που έμειναν:', ελευθερες",'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'];
+const FIRST = [...HEAD, '    ΔΙΑΒΑΣΕ εισιτηρια', ...TAIL];
+const FIXED = [...HEAD, '    ΑΝ ελευθερες > 0 ΤΟΤΕ', '      ΔΙΑΒΑΣΕ εισιτηρια', '    ΤΕΛΟΣ_ΑΝ', ...TAIL];
+const HINTS = ['Κοίτα πότε ελέγχεται η συνθήκη της ΟΣΟ και τι έχει ήδη εκτελεστεί πριν από αυτήν.', 'Η επόμενη ΔΙΑΒΑΣΕ πρέπει να εκτελείται μόνο αν υπάρχουν ακόμη θέσεις.'];
+class Component extends DCLogic {
+  state = { q: 3, hint: 0, fixed: false, given: true };
+  renderVals() {
+    const { q, hint, fixed, given } = this.state;
+    const code = fixed ? FIXED : FIRST, extra = fixed ? 2 : 0;
+    const related = { 1: [2, 3, 4, 5], 2: [9, 11, 12, 13, 14, 15, 16], 3: fixed ? [10, 17, 18, 19] : [10, 17], 4: [19 + extra, 20 + extra] }[q];
+    const info = {
+      1: ['Γ1: σωστό', 'Δήλωσες τη σταθερά ΘΕΣΕΙΣ και όλες τις μεταβλητές που χρησιμοποιείς.'],
+      2: ['Γ2: σωστό', 'Με 50 ελεύθερες θέσεις και παραγγελία για 60, εμφανίζεται το μήνυμα και οι θέσεις δεν αλλάζουν.'],
+      3: fixed ? ['Γ3: σωστό', 'Με παραγγελίες 150, 60 και 50, το πρόγραμμα σταματά μόλις γεμίσει η αίθουσα.'] : ['Γ3: το πρόγραμμα ζητά μία παραγγελία παραπάνω', 'Δοκιμάσαμε 150, 60 και 50. Μετά το 50 η αίθουσα είναι γεμάτη, αλλά η γραμμή 17 περιμένει κι άλλο αριθμό.'],
+      4: ['Γ4: σωστό', 'Με παραγγελίες 150, 60 και 0, εμφανίζει 1 δεκτή παραγγελία και 50 θέσεις.'],
+    }[q];
+    const pick = (n) => () => this.setState({ q: n });
+    const mark = (n) => ({ pick: pick(n), on: q === n, bg: q === n ? '#FFE14D' : 'transparent', ok: n !== 3 || fixed, bad: n === 3 && !fixed });
+    const open = q === 3 && !fixed;
+    return {
+      q1: mark(1), q2: mark(2), q3: mark(3), q4: mark(4),
+      given: given ? '#CFE3FF' : 'transparent', givenOn: given, givenLabel: given ? 'Κρύψε τα δεδομένα' : 'Σημείωσε τα δεδομένα', toggleGiven: () => this.setState({ given: !given }),
+      lines: code.map((raw, i) => ({ n: i + 1, pad: (raw.length - raw.trimStart().length) * 9, parts: toParts(raw), bg: related.includes(i + 1) ? '#FFE14D' : 'transparent', line: open && i + 1 === 17 ? 'underline wavy' : 'none' })),
+      title: info[0], body: info[1], isOpen: open, hasHint: open && hint > 0, hint: HINTS[hint - 1] || '',
+      helpLabel: ['Δώσε μου μια υπόδειξη', 'Κι άλλη υπόδειξη', 'Δείξε μου τη διόρθωση'][hint],
+      help: () => this.setState(hint < 2 ? { hint: hint + 1 } : { fixed: true }),
+      showProblem: () => this.setState({ q: 3 }),
+    };
+  }
+}
+</script>
+</body>
+</html>
