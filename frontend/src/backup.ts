@@ -6,7 +6,7 @@ import { loadAppearance, parseAppearance, saveAppearance } from './theme.ts'
 import { loadWorkspace, parseWorkspace, saveWorkspace } from './workspace.ts'
 
 /** Ένα προφίλ ολόκληρο σε αρχείο, για άλλον υπολογιστή ή για να μη χαθεί. */
-const FORMAT  = 'pseudocode.gr/profile'
+const FORMAT  = 'pseudocode.gr/profile'   // το παλιό όνομα μένει: το έχουν όσα αντίγραφα έχουν ήδη κατέβει
 const VERSION = 1
 
 export const backupName = ({ name }: Profile) => `${name || 'Χωρίς προφίλ'} - pseudocode.json`

@@ -37,7 +37,7 @@ interface TopBarProps { profile: Profile; onProfile: () => void; onSearch: () =>
 export const TopBar = ({ profile, onProfile, onSearch, children }: TopBarProps) => (
   <header className="flex h-[52px] shrink-0 items-center gap-3.5 border-b border-rule bg-bar px-3">
     <Logo />
-    <strong className="hidden shrink-0 text-base sm:block lg:w-[150px]">pseudocode.gr</strong>
+    <strong className="hidden shrink-0 text-base sm:block lg:w-[150px]">PseudocodeGR</strong>
     <button type="button" onClick={onSearch} aria-label="Βρες αρχείο ή εντολή"
       className="flex min-h-[38px] min-w-0 max-w-[380px] flex-1 items-center justify-between gap-3 overflow-hidden whitespace-nowrap rounded-lg border border-rule bg-edit pl-3 pr-2 text-mute hover:bg-hover">
       <span className="truncate">Βρες αρχείο ή εντολή</span>

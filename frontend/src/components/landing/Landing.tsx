@@ -27,7 +27,7 @@ export function Landing({ appearance, onAppearance, go, onEnter, ...account }: C
   return (
     <div lang="el" className="one-page">
       <header>
-        <strong className="brand"><Logo />pseudocode.gr</strong>
+        <strong className="brand"><Logo />PseudocodeGR</strong>
         <div className="site-tools">
           <Swatches appearance={appearance} onAppearance={onAppearance} />
           <AccountButtons {...account} onAuth={auth} />

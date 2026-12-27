@@ -1,7 +1,7 @@
 [project]
 name = "pseudocode-desktop"
-version = "1.0.0"
-description = "Το pseudocode.gr σε παράθυρο, χωρίς σύνδεση στο ίντερνετ"
+version = "1.0.1"
+description = "Το PseudocodeGR σε παράθυρο, χωρίς σύνδεση στο ίντερνετ"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi",

@@ -23,13 +23,13 @@ export function InfoScreen({ page, go, tools }: { page: InfoPage; go: Go; tools?
   const info = (IS_DESKTOP && DESKTOP_INFO[page]) || INFO[page]
   useEffect(() => {
     const before = document.title
-    document.title = `${info.title} | pseudocode.gr`
+    document.title = `${info.title} | PseudocodeGR`
     return () => { document.title = before }
   }, [info.title])
   return (
     <div lang="el" className="one-page info-page">
       <header>
-        <PageAnchor path="/" go={go} className="brand"><Logo />pseudocode.gr</PageAnchor>
+        <PageAnchor path="/" go={go} className="brand"><Logo />PseudocodeGR</PageAnchor>
         {tools ?? <button type="button" data-dense onClick={() => go(null)} className="text-link">Κλείσιμο</button>}
       </header>
       <div className="info-body">

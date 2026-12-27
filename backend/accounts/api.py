@@ -40,7 +40,7 @@ OLD_LINK       = "Ο σύνδεσμος έληξε ή χρησιμοποιήθη
 
 RESET_MAIL = """Γεια σου {name},
 
-για να βάλεις νέο κωδικό στο pseudocode.gr, άνοιξε αυτόν τον σύνδεσμο μέσα στην επόμενη ώρα:
+για να βάλεις νέο κωδικό στο PseudocodeGR, άνοιξε αυτόν τον σύνδεσμο μέσα στην επόμενη ώρα:
 
 {link}
 
@@ -243,7 +243,7 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
         account = store.by_email(email)
         if account:
             link = f"{os.environ['SITE_URL'].rstrip('/')}/#reset={store.open_reset(account['id'])}"
-            mailer.send(email, "Νέος κωδικός για το pseudocode.gr", RESET_MAIL.format(name=account["name"], link=link))
+            mailer.send(email, "Νέος κωδικός για το PseudocodeGR", RESET_MAIL.format(name=account["name"], link=link))
 
     @router.post("/forgot")
     def forgot(body: Forgot, request: Request, tasks: BackgroundTasks):
