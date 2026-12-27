@@ -1,0 +1,18 @@
+# Μυστικά. Το frontend/.env έχει μόνο δημόσιες διευθύνσεις και μένει στο git
+.env
+.env.*
+!frontend/.env
+*.pem
+*.key
+*.db
+*.sqlite
+
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.playwright-mcp/
+.DS_Store
