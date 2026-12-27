@@ -40,8 +40,6 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://pseudocode.gr",
-        "https://www.pseudocode.gr",
         # local dev
         "http://localhost:5173",
         "http://localhost:3000",
