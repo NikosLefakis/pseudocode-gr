@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 from .ast_nodes import *
 from .parser import ParseError
-from .words import same_look, twin_hint
+from .words import function_key, same_look, twin_hint
 
 TYPE_NAMES = {'INT': 'ΑΚΕΡΑΙΑ', 'REAL': 'ΠΡΑΓΜΑΤΙΚΗ', 'CHAR': 'ΧΑΡΑΚΤΗΡΑΣ', 'BOOL': 'ΛΟΓΙΚΗ'}
 # Για τα μηνύματα: «της δίνεις κείμενο» λέει περισσότερα από «τύπος ΧΑΡΑΚΤΗΡΑΣ»
@@ -337,7 +337,7 @@ class Checker:
         return 'REAL' if op == '/' or 'REAL' in (left, right) else 'INT'
 
     def _function(self, node: FuncCall) -> str:
-        upper = node.name.upper()
+        upper = function_key(node.name, self._functions, BUILTIN_SIGNATURES)
         if upper in BUILTIN_SIGNATURES:
             accepted, result = BUILTIN_SIGNATURES[upper]
             self._require_count(node, len(accepted))

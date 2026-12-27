@@ -9,6 +9,8 @@ from enum import Enum, auto
 from dataclasses import dataclass
 from typing import List, Optional
 
+from .words import plain_upper
+
 
 class TokenType(Enum):
     # ── Literals ──────────────────────────────────────────────────────────
@@ -206,6 +208,9 @@ KEYWORDS: dict[str, TokenType] = {
 }
 
 
+_TYPES       = (TokenType.KW_TYPE_INT, TokenType.KW_TYPE_REAL, TokenType.KW_TYPE_CHAR, TokenType.KW_TYPE_BOOL)
+_SUBPROGRAMS = (TokenType.KW_FUNCTION, TokenType.KW_PROCEDURE)
+
 UNCLOSED_TEXT = "Το κείμενο δεν κλείνει. Βάλε απόστροφο ' και στο τέλος του"
 
 _TEXT_HINT = "Τα κείμενα γράφονται με απόστροφο, π.χ. 'γεια'"
@@ -265,6 +270,7 @@ class Lexer:
         self.line    = 1
         self.col     = 1
         self.tokens: List[Token] = []
+        self._accented: dict[int, str] = {}   # θέση token → λέξη-κλειδί όπως γράφτηκε, με τόνο
 
     # ── helpers ───────────────────────────────────────────────────────────
     def _peek(self, offset: int = 0) -> str:
@@ -445,7 +451,34 @@ class Lexer:
             raise self._error(f"Το σύμβολο {ch} δεν υπάρχει στη ΓΛΩΣΣΑ{hint}")
 
         self._add(TokenType.EOF, None)
+        self._keep_declared_names()
         return self.tokens
+
+    def _keep_declared_names(self):
+        """Το «από» είναι εντολή, εκτός αν το πρόγραμμα το δηλώνει ως όνομα, π.χ. ΧΑΡΑΚΤΗΡΕΣ: από, προς."""
+        if not self._accented:
+            return
+        declared = set()
+        in_declaration = False
+        for i, token in enumerate(self.tokens):
+            before = self.tokens[i - 1].type if i else TokenType.NEWLINE
+            if token.type == TokenType.NEWLINE:
+                in_declaration = False
+            elif token.type == TokenType.COLON and before in _TYPES:
+                in_declaration = True
+            elif i in self._accented:
+                is_constant = before == TokenType.NEWLINE and self.tokens[i + 1].type == TokenType.EQ
+                if in_declaration or is_constant or before in _SUBPROGRAMS:
+                    declared.add(self._accented[i].upper())
+                elif before == TokenType.KW_PROGRAM:
+                    self._make_name(i)   # το όνομα του προγράμματος δεν ξαναγράφεται πουθενά
+        for i, word in self._accented.items():
+            if word.upper() in declared:
+                self._make_name(i)
+
+    def _make_name(self, index: int):
+        self.tokens[index].type = TokenType.IDENT
+        self.tokens[index].value = self._accented[index]
 
     def _read_number(self, start_line: int, start_col: int):
         buf = []
@@ -472,7 +505,7 @@ class Lexer:
         while end < len(self.source) and self._IDENT_CONT.match(self.source[end]):
             end += 1
         word = self.source[self.pos:end]
-        if word and word.upper().rstrip('0123456789') not in KEYWORDS:
+        if word and plain_upper(word).rstrip('0123456789') not in KEYWORDS:
             raise LexerError(f"Το '{number}{word}' δεν είναι σωστό. Ένα όνομα δεν αρχίζει με αριθμό. "
                              f"Για πολλαπλασιασμό γράψε {number}*{word}", line, col)
 
@@ -481,16 +514,18 @@ class Lexer:
         while self.pos < len(self.source) and self._IDENT_CONT.match(self._peek()):
             buf.append(self._advance())
         word = ''.join(buf)
-        upper = word.upper()
+        keyword = plain_upper(word)
 
-        # Check keyword table (uppercase comparison for case-insensitive matching)
-        if upper in KEYWORDS:
-            ttype = KEYWORDS[upper]
+        # Οι λέξεις-κλειδιά γράφονται με πεζά ή κεφαλαία, με ή χωρίς τόνους
+        if keyword in KEYWORDS:
+            ttype = KEYWORDS[keyword]
+            if word.upper() not in KEYWORDS:
+                self._accented[len(self.tokens)] = word
             if ttype == TokenType.BOOL_TRUE:
                 self._add(ttype, True, start_line, start_col)
             elif ttype == TokenType.BOOL_FALSE:
                 self._add(ttype, False, start_line, start_col)
             else:
-                self._add(ttype, upper, start_line, start_col)
+                self._add(ttype, keyword, start_line, start_col)
         else:
             self._add(TokenType.IDENT, word, start_line, start_col)

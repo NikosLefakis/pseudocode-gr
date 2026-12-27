@@ -21,7 +21,7 @@ from .ast_nodes import *
 from .checker import TYPE_NAMES, VALUE_NAMES
 from .lexer import LexerError
 from .parser import ParseError
-from .words import alphabetical_key
+from .words import alphabetical_key, function_key, plain_upper
 
 
 # ─── Exceptions used for control flow ────────────────────────────────────────
@@ -509,7 +509,7 @@ class Interpreter:
 
     # ── Subprogram calls ──────────────────────────────────────────────────
     def _call_function(self, name: str, arg_nodes: List[Node], env: Environment, line: int) -> Any:
-        upper = name.upper()
+        upper = function_key(name, self._functions, BUILTINS)
 
         # Built-in check
         if upper in BUILTINS:
@@ -680,8 +680,8 @@ class Interpreter:
         if var_type == 'CHAR':
             return raw
         text = raw.strip()
-        if var_type == 'BOOL' and text.upper() in ('ΑΛΗΘΗΣ', 'ΨΕΥΔΗΣ'):
-            return text.upper() == 'ΑΛΗΘΗΣ'
+        if var_type == 'BOOL' and plain_upper(text) in ('ΑΛΗΘΗΣ', 'ΨΕΥΔΗΣ'):
+            return plain_upper(text) == 'ΑΛΗΘΗΣ'
         # Η Python δέχεται και το 1_000 και ψηφία άλλων αλφαβήτων
         numeric = var_type in ('INT', 'REAL') and text.isascii() and '_' not in text
         if numeric:

@@ -4,6 +4,7 @@
  * and bracket matching.
  */
 import type * as Monaco from 'monaco-editor'
+import { anyCase, anyWord, likeTyped, NAME_CHAR, plainUpper } from './letterCase.ts'
 
 export const LANGUAGE_ID = 'glossa'
 
@@ -34,6 +35,15 @@ const BUILTINS = [
 /** Δεν μπορούν να γίνουν όνομα προγράμματος ή μεταβλητής. */
 export const RESERVED_WORDS = new Set([...KEYWORDS, ...WORD_OPERATORS, ...BUILTINS])
 
+/** Χρώμα κάθε λέξης, με όποια γράμματα κι αν γραφτεί. Μια έτοιμη συνάρτηση θέλει παρένθεση,
+ *  αλλιώς μια μεταβλητή «μήκος» θα έμοιαζε με τη ΜΗΚΟΣ. */
+export const WORD_RULES: [RegExp, string][] = [
+  [new RegExp(anyWord(WORD_OPERATORS)), 'keyword.operator'],
+  [new RegExp(anyWord(KEYWORDS)), 'keyword'],
+  [new RegExp(String.raw`${anyWord(BUILTINS)}(?=\s*\()`), 'predefined'],
+  [new RegExp(`(?![0-9])[${NAME_CHAR}]+`), 'identifier'],
+]
+
 /* ─── Fuzzy scoring ─────────────────────────────────────────────────────────
  * Returns a score 0..100 for how well `query` matches `candidate`.
  * - Prefix match:    score 100  (ΠΡΑΓΜ → ΠΡΑΓΜΑΤΙΚΕΣ)
@@ -43,8 +53,8 @@ export const RESERVED_WORDS = new Set([...KEYWORDS, ...WORD_OPERATORS, ...BUILTI
  * ────────────────────────────────────────────────────────────────────────── */
 function fuzzyScore(query: string, candidate: string): number {
   if (!query) return 50
-  const q = query.toUpperCase()
-  const c = candidate.toUpperCase()
+  const q = plainUpper(query)
+  const c = plainUpper(candidate)
 
   // Exact or prefix
   if (c === q) return 100
@@ -206,7 +216,7 @@ const CANDIDATES: Candidate[] = [
 function detectContext(model: Monaco.editor.ITextModel, position: Monaco.Position): string {
   // Current line text before cursor
   const lineText = model.getLineContent(position.lineNumber)
-  const before   = lineText.substring(0, position.column - 1).trimStart()
+  const before   = plainUpper(lineText.substring(0, position.column - 1).trimStart())
 
   // After ':' on a line that looks like a type declaration
   if (/:\s*\w*$/.test(before)) return 'varDecl'
@@ -216,7 +226,7 @@ function detectContext(model: Monaco.editor.ITextModel, position: Monaco.Positio
 
   // Scan upward for ΜΕΤΑΒΛΗΤΕΣ / ΠΙΝΑΚΕΣ context
   for (let ln = position.lineNumber; ln >= Math.max(1, position.lineNumber - 20); ln--) {
-    const l = model.getLineContent(ln).trim()
+    const l = plainUpper(model.getLineContent(ln).trim())
     if (l === 'ΑΡΧΗ' || l === 'ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ') break
     if (l === 'ΜΕΤΑΒΛΗΤΕΣ' || l === 'ΠΙΝΑΚΕΣ' || l === 'ΣΤΑΘΕΡΕΣ') return 'varDecl'
   }
@@ -245,7 +255,6 @@ export function registerGlossa(monaco: typeof Monaco) {
 
   // ── Syntax highlighting ─────────────────────────────────────────────────
   monaco.languages.setMonarchTokensProvider(LANGUAGE_ID, {
-    keywords: KEYWORDS, wordOperators: WORD_OPERATORS, builtins: BUILTINS,
     tokenizer: {
       root: [
         [/!.*$/, 'comment'],
@@ -255,9 +264,7 @@ export function registerGlossa(monaco: typeof Monaco) {
         [/\d+/, 'number'],
         [/←|<-/, 'keyword.operator'],
         [/[+\-*\/^<>=&≤≥≠]|<>|<=|>=/, 'operator'],
-        [/[Α-ΩA-Zα-ωa-zΆ-Ώ_][Α-ΩA-Zα-ωa-z0-9_Ά-Ώ]*/, {
-          cases: { '@wordOperators': 'keyword.operator', '@keywords': 'keyword', '@builtins': 'predefined', '@default': 'identifier' }
-        }],
+        ...WORD_RULES,
         [/[()[\],:]/, 'delimiter'],
         [/\s+/, 'white'],
       ],
@@ -280,8 +287,8 @@ export function registerGlossa(monaco: typeof Monaco) {
     ],
     folding: {
       markers: {
-        start: /^\s*(ΑΡΧΗ|ΑΝ.*ΤΟΤΕ|ΟΣΟ.*ΕΠΑΝΑΛΑΒΕ|ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ|ΓΙΑ)/,
-        end:   /^\s*(ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ|ΤΕΛΟΣ_ΑΝ|ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ|ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ|ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ)/,
+        start: new RegExp(String.raw`^\s*${anyWord(['ΑΡΧΗ', 'ΑΝ.*ΤΟΤΕ', 'ΟΣΟ.*ΕΠΑΝΑΛΑΒΕ', 'ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ', 'ΓΙΑ'])}`),
+        end:   new RegExp(String.raw`^\s*${anyWord(['ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ', 'ΤΕΛΟΣ_ΑΝ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ', 'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ'])}`),
       }
     }
   })
@@ -333,17 +340,18 @@ export function registerGlossa(monaco: typeof Monaco) {
       const InsertAsSnippet = monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
 
       return {
+        incomplete: true,   // το φίλτρο του Monaco δεν ξέρει ότι το «διά» ταιριάζει με το ΔΙΑΒΑΣΕ
         suggestions: results.map((c, i) => ({
-          label:      c.label,
+          label:      likeTyped(typed, c.label),
           kind:       monacoKind(monaco, c.kind),
           detail:     c.detail,
-          insertText: c.insertText,
+          insertText: likeTyped(typed, c.insertText),
           insertTextRules: c.isSnippet ? InsertAsSnippet : undefined,
           range,
           // sortText: pad index so Monaco preserves our order
           sortText:   String(i).padStart(4, '0'),
-          // filterText: use the label so Monaco's own filter doesn't discard
-          filterText: c.label,
+          // filterText: ό,τι γράφτηκε, αφού το ταίριασμα έγινε ήδη από το fuzzyScore
+          filterText: typed || c.label,
           // Documentation shown in the detail popup
           documentation: {
             value: `**${c.label}**\n\n${c.detail}`,

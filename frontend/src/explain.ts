@@ -1,3 +1,4 @@
+import { anyCase } from './letterCase.ts'
 import type { Variable } from './runState.ts'
 
 const NAME       = String.raw`[\p{L}_][\p{L}\p{N}_]*`
@@ -5,8 +6,8 @@ const TOKENS     = new RegExp(String.raw`'[^']*'|"[^"]*"|(${NAME})(\s*[(\[])?`, 
 const CELL       = new RegExp(String.raw`'[^']*'|"[^"]*"|(${NAME})\s*\[\s*(\d+)\s*(?:,\s*(\d+)\s*)?\]`, 'gu')
 const COMMENT    = /^((?:'[^']*'|"[^"]*"|[^'"!])*)!.*$/u
 const ASSIGNMENT = new RegExp(String.raw`^(${NAME}\s*(?:\[.*?\])?)\s*(?:←|<-)\s*(.*)$`, 'u')
-const CONDITION  = /^(?:ΟΣΟ|ΑΝ|ΑΛΛΙΩΣ_ΑΝ|ΜΕΧΡΙΣ_ΟΤΟΥ)\s+(.*?)(?:\s+(?:ΕΠΑΝΑΛΑΒΕ|ΤΟΤΕ))?$/iu
-const OUTPUT     = /^(ΓΡΑΨΕ_?|ΕΠΙΛΕΞΕ|ΕΠΙΣΤΡΕΦΕ)\s+(.*)$/iu
+const CONDITION  = new RegExp(anyCase(String.raw`^(?:ΟΣΟ|ΑΝ|ΑΛΛΙΩΣ_ΑΝ|ΜΕΧΡΙΣ_ΟΤΟΥ)\s+(.*?)(?:\s+(?:ΕΠΑΝΑΛΑΒΕ|ΤΟΤΕ))?$`), 'u')
+const OUTPUT     = new RegExp(anyCase(String.raw`^(ΓΡΑΨΕ_?|ΕΠΙΛΕΞΕ|ΕΠΙΣΤΡΕΦΕ)\s+(.*)$`), 'u')
 
 const find = (variables: Variable[], name: string) =>
   variables.find(v => v.name.toUpperCase() === name.toUpperCase())

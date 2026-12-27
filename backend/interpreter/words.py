@@ -3,7 +3,7 @@
 
 import difflib
 import unicodedata
-from typing import Iterable, Optional, Tuple
+from typing import Container, Iterable, Optional, Tuple
 
 # Λατινικά κεφαλαία που δεν ξεχωρίζουν με το μάτι από τα ελληνικά
 _LOOKALIKES = str.maketrans("ABEZHIKMNOPTYX", "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ")
@@ -15,6 +15,17 @@ def without_accents(text: str) -> str:
     if text.isascii():
         return text
     return ''.join(ch for ch in unicodedata.normalize('NFD', text) if not unicodedata.combining(ch))
+
+
+def plain_upper(text: str) -> str:
+    """Κεφαλαία χωρίς τόνους: το «γράψε», το «γραψε» και το «ΓΡΑΨΕ» είναι η ίδια εντολή."""
+    return without_accents(text).upper()
+
+
+def function_key(name: str, own: Container[str], builtins: Container[str]) -> str:
+    """Το «μήκος(κ)» είναι η έτοιμη ΜΗΚΟΣ, εκτός αν ο μαθητής έγραψε δική του συνάρτηση «Μήκος»."""
+    upper, plain = name.upper(), plain_upper(name)
+    return plain if upper not in own and plain in builtins else upper
 
 
 def alphabetical_key(text: str) -> Tuple[str, str]:

@@ -10,7 +10,7 @@ from typing import List, Optional, Tuple
 
 from .lexer import KEYWORDS, Token, TokenType
 from .ast_nodes import *
-from .words import closest_keyword, did_you_mean
+from .words import closest_keyword, did_you_mean, plain_upper
 
 
 class ParseError(Exception):
@@ -513,7 +513,7 @@ class Parser:
         after = self._peek()
         if after.type in (TokenType.EQ, TokenType.COLON):
             return self._error(f"Η τιμή δίνεται με <- και όχι με =, π.χ. {name} <- 5")
-        joined = f"{name}_{after.value}".upper()
+        joined = plain_upper(f"{name}_{after.value}")
         if joined in KEYWORDS:
             return self._error(f"Το {joined} γράφεται με κάτω παύλα, χωρίς κενό")
         meant = closest_keyword(name, KEYWORDS)
