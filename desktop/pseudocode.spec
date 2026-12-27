@@ -1,7 +1,7 @@
 # Πακέτο PyInstaller για το σύστημα όπου τρέχει: uv run pyinstaller pseudocode.spec --noconfirm
 import sys
 
-NAME, VERSION = "Pseudocode", "1.0.1"
+NAME, VERSION = "Pseudocode", "1.1.0"
 ICON = "assets/icon.png"   # το μετατρέπει το Pillow σε .icns ή .ico
 
 analysis = Analysis(
