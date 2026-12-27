@@ -24,14 +24,16 @@ export function FileTabs({ files, active, onOpen, onClose }: {
   )
 }
 
-export const FilePath = ({ file, notice, saved, onCopy, onReset }: {
-  file: GlossaFile; notice: string; saved: boolean; onCopy: () => void; onReset: () => void
+export const FilePath = ({ file, notice, saved, onIndent, onUpper, onCopy, onReset }: {
+  file: GlossaFile; notice: string; saved: boolean; onIndent: () => void; onUpper: () => void; onCopy: () => void; onReset: () => void
 }) => (
   <div className="flex shrink-0 items-center bg-edit pl-5 pr-2 text-[13px] text-mute">
     <p className="min-w-0 flex-1 truncate">{file.category} / {file.kind !== 'own' && `${file.title} / `}{file.fileName}</p>
     <span role="status" className={`shrink-0 px-2 ${saved ? '' : 'font-semibold text-bad'}`}>
       {notice || (saved ? 'Αποθηκευμένο' : 'Δεν αποθηκεύεται')}
     </span>
+    <IconButton label="Αυτόματη στοίχιση" onClick={onIndent}>{Icon.indent}</IconButton>
+    <IconButton label="Εντολές με κεφαλαία" onClick={onUpper}>{Icon.upper}</IconButton>
     <IconButton label="Αντιγραφή κώδικα" onClick={onCopy}>{Icon.copy}</IconButton>
     <IconButton label={file.kind === 'own' ? 'Καθαρισμός κώδικα' : 'Επαναφορά αρχικού κώδικα'} onClick={onReset}>{Icon.reset}</IconButton>
   </div>

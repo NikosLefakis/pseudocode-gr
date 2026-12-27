@@ -24,7 +24,8 @@
 │  │  React App (Vite build)                     │   │
 │  │  ├── Monaco Editor (ΓΛΩΣΣΑ syntax)          │   │
 │  │  ├── Αρχεία, αναζήτηση, χρώματα             │   │
-│  │  ├── Τερματικό, προβλήματα, τεστ            │   │
+│  │  ├── Τερματικό, πίνακας τιμών, τεστ         │   │
+│  │  ├── Διάγραμμα ροής, σύνδεσμος κοινοποίησης │   │
 │  │  └── Βήμα βήμα, μεταβλητές                  │   │
 │  └───────────────┬─────────────────────────────┘   │
 └──────────────────┼──────────────────────────────────┘
@@ -41,6 +42,7 @@
 │  ├── WS   /ws/execute   → InteractiveSession        │
 │  ├── POST /api/execute  → run_glossa()              │
 │  ├── POST /api/validate → syntax check              │
+│  ├── POST /api/flowchart → διαγράμματα ροής         │
 │  ├── GET  /api/examples → bundled programs          │
 │  └── GET  /api/health   → liveness probe            │
 │                                                     │

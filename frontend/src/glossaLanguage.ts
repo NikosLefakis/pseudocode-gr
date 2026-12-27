@@ -27,13 +27,15 @@ const KEYWORDS = [
   'ΚΑΛΕΣΕ','ΕΠΙΣΤΡΕΦΕ',
 ]
 const WORD_OPERATORS = ['ΚΑΙ','Η','Ή','ΟΧΙ','DIV','MOD']
-const BUILTINS = [
+export const BUILTINS = [
   'Α_Τ','Τ_Α','ΑΠΟ_Τ','ΤΥΧΑΙΟΣ',
   'ΗΜ','ΣΥΝ','ΕΦ','ΑΡΣ','Τ_Ρ','ΛΟΓ','Ε','Α_Μ',
   'ΜΗΚΟΣ','ΚΕΦΑΛΑΙΑ','ΠΕΖΑ',
 ]
 /** Δεν μπορούν να γίνουν όνομα προγράμματος ή μεταβλητής. */
 export const RESERVED_WORDS = new Set([...KEYWORDS, ...WORD_OPERATORS, ...BUILTINS])
+
+export const COMMANDS = new Set([...KEYWORDS, ...WORD_OPERATORS])
 
 /** Χρώμα κάθε λέξης, με όποια γράμματα κι αν γραφτεί. Μια έτοιμη συνάρτηση θέλει παρένθεση,
  *  αλλιώς μια μεταβλητή «μήκος» θα έμοιαζε με τη ΜΗΚΟΣ. */
@@ -42,6 +44,20 @@ export const WORD_RULES: [RegExp, string][] = [
   [new RegExp(anyWord(KEYWORDS)), 'keyword'],
   [new RegExp(String.raw`${anyWord(BUILTINS)}(?=\s*\()`), 'predefined'],
   [new RegExp(`(?![0-9])[${NAME_CHAR}]+`), 'identifier'],
+]
+
+/** Όλοι οι κανόνες με τη σειρά τους: κερδίζει ο πρώτος που ταιριάζει. */
+export const TOKEN_RULES: [RegExp, string][] = [
+  [/!.*$/, 'comment'],
+  [/'[^']*'/, 'string'],
+  [/"[^"]*"/, 'string'],
+  [/\d+\.\d+/, 'number.float'],
+  [/\d+/, 'number'],
+  [/←|<-/, 'keyword.operator'],
+  [/[+\-*\/^<>=&≤≥≠]|<>|<=|>=/, 'operator'],
+  ...WORD_RULES,
+  [/[()[\],:]/, 'delimiter'],
+  [/\s+/, 'white'],
 ]
 
 /* ─── Fuzzy scoring ─────────────────────────────────────────────────────────
@@ -256,18 +272,7 @@ export function registerGlossa(monaco: typeof Monaco) {
   // ── Syntax highlighting ─────────────────────────────────────────────────
   monaco.languages.setMonarchTokensProvider(LANGUAGE_ID, {
     tokenizer: {
-      root: [
-        [/!.*$/, 'comment'],
-        [/'[^']*'/, 'string'],
-        [/"[^"]*"/, 'string'],
-        [/\d+\.\d+/, 'number.float'],
-        [/\d+/, 'number'],
-        [/←|<-/, 'keyword.operator'],
-        [/[+\-*\/^<>=&≤≥≠]|<>|<=|>=/, 'operator'],
-        ...WORD_RULES,
-        [/[()[\],:]/, 'delimiter'],
-        [/\s+/, 'white'],
-      ],
+      root: TOKEN_RULES,
     },
   } as Monaco.languages.IMonarchLanguage)
 

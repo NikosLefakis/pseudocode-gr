@@ -8,6 +8,9 @@
     όπου expected είναι η αναμενόμενη έξοδος (trimmed γραμμές).
 """
 
+from exercises_arrays import ARRAY_EXERCISES
+from exercises_exams import EXAM_EXERCISES
+
 EXERCISES = [
 
     # ══════════════════════════════════════════════════════
@@ -487,4 +490,7 @@ EXERCISES = [
             {"inputs": ["5", "5", "3", "8", "1", "2"], "expected": "1\n2\n3\n5\n8"},
         ],
     },
+
+    *ARRAY_EXERCISES,
+    *EXAM_EXERCISES,
 ]

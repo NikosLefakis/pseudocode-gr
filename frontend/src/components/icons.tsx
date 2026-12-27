@@ -15,6 +15,8 @@ export const Icon = {
   task:    <svg {...outline} className="h-[22px] w-[22px]"><path d="M5 3.500h12v15H5zM8.500 8h5M8.500 11.500h5"/></svg>,
   copy:    <svg {...outline} className="h-4 w-4"><path d="M8 8h10v10H8zM14 8V4H4v10h4"/></svg>,
   reset:   <svg {...outline} className="h-4 w-4"><path d="M4 11a7 7 0 1 0 2.300-5.200M4 3.500v4h4"/></svg>,
+  indent:  <svg {...outline} className="h-4 w-4"><path d="M3 4h16M9 9h10M9 13h10M3 18h16M3 8.500l3 2.500-3 2.500"/></svg>,
+  upper:   <svg {...outline} className="h-4 w-4"><path d="M3 18L9.500 4 16 18M5.300 13h8.400M19 18V9M16.500 11.500L19 9l2.500 2.500"/></svg>,
   close:   <svg {...outline} viewBox="0 0 10 10" className="h-2.5 w-2.5"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7"/></svg>,
   chevron: <svg {...outline} viewBox="0 0 10 10" strokeWidth={1.8} className="h-2.5 w-2.5 shrink-0"><path d="M3 1l4 4-4 4"/></svg>,
   run:     <svg {...solid} className="h-3.5 w-3.5"><path d="M2.500 1.200v11.600L12 7z"/></svg>,

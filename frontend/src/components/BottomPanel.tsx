@@ -5,8 +5,9 @@ import { isActive, type RunState } from '../runState'
 import type { Problem } from './CodeEditor'
 import { Icon } from './icons'
 import { IconButton, PanelButton } from './ui'
+import { ValueTable } from './ValueTable'
 
-export type BottomTab = 'terminal' | 'problems' | 'tests'
+export type BottomTab = 'terminal' | 'table' | 'problems' | 'tests'
 export interface Grading { fileId: string; busy: boolean; result?: GradeResponse; error?: string }
 
 interface BottomPanelProps {
@@ -26,8 +27,13 @@ interface BottomPanelProps {
 export function BottomPanel(props: BottomPanelProps) {
   const { tab, onTab, problem, grading, run, onClear } = props
   const result = grading?.result
+  const body = useRef<HTMLDivElement>(null)
+  // Κυλά μόνο το πλαίσιο: το scrollIntoView θα μετακινούσε και τη σελίδα που το περιέχει
+  const followsRun = tab === 'terminal' || (tab === 'table' && isActive(run))
+  useEffect(() => { if (followsRun) body.current?.scrollTo({ top: body.current.scrollHeight }) }, [followsRun, run])
   const names: Record<BottomTab, string> = {
     terminal: 'Τερματικό',
+    table: 'Πίνακας τιμών',
     problems: problem ? 'Προβλήματα (1)' : 'Προβλήματα',
     tests: result ? `Τεστ ${result.passed}/${result.total}` : 'Τεστ',
   }
@@ -46,8 +52,9 @@ export function BottomPanel(props: BottomPanelProps) {
           <IconButton label="Καθαρισμός τερματικού" onClick={onClear}>{Icon.close}</IconButton>
         )}
       </div>
-      <div className="min-h-0 flex-1 select-text overflow-y-auto px-6 py-2.5">
+      <div ref={body} className={`min-h-0 flex-1 select-text overflow-auto px-6 ${tab === 'table' ? 'pb-2.5' : 'py-2.5'}`}>
         {tab === 'terminal' && <Terminal {...props} />}
+        {tab === 'table' && <ValueTable run={run} onGoTo={props.onGoTo} />}
         {tab === 'problems' && <Problems {...props} />}
         {tab === 'tests' && <Tests {...props} />}
       </div>
@@ -56,8 +63,6 @@ export function BottomPanel(props: BottomPanelProps) {
 }
 
 function Terminal({ run, isEmpty, onInput, onGoTo }: BottomPanelProps) {
-  const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [run])
   const { status, lines, line, error } = run
   return (
     <div className="font-mono leading-relaxed">
@@ -87,7 +92,6 @@ function Terminal({ run, isEmpty, onInput, onGoTo }: BottomPanelProps) {
           {error.message}
         </div>
       )}
-      <div ref={end} />
     </div>
   )
 }

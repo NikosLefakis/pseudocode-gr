@@ -47,6 +47,9 @@ body {
 
 :focus-visible { outline: 2px solid var(--kw); outline-offset: -2px; }
 .monaco-editor :focus-visible, .monaco-editor textarea { outline: none; }
+.phone-code { caret-color: var(--ink); font-size: inherit; }
+/* Το iOS προσθέτει δικά του 3px δεξιά και αριστερά σε κάθε textarea: χωρίς αυτό τα χρώματα πέφτουν δίπλα από τα γράμματα */
+@supports (-webkit-touch-callout: none) { textarea.phone-code { padding-inline: calc(1rem - 3px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -54,79 +57,126 @@ body {
 
 /* ── Αρχική σελίδα ──────────────────────────────────────────────────────────── */
 html { scroll-behavior: smooth; }
-.display { font-family: 'Commissioner', 'Inter', system-ui, sans-serif; font-weight: 800; letter-spacing: -.035em; }
-:root { --out: cubic-bezier(.16, 1, .3, 1); }
+/* Στο Mac η γραμματοσειρά του συστήματος, αλλού η Inter */
+.display { font-family: -apple-system, 'Inter', system-ui, sans-serif; font-weight: 700; letter-spacing: -.03em; }
+:root {
+  --out: cubic-bezier(.16, 1, .3, 1);
+}
 
-.cta, .big-button { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; transition: transform .2s var(--out), background-color .2s; }
-.cta { gap: 8px; border-radius: 5px; background: var(--go); color: var(--on-go); }
-.big-button { gap: 12px; min-height: 58px; padding: 8px 24px; border-radius: 10px; font-size: 1.0625rem; }
-.cta:active, .big-button:active { transform: scale(.98); }
-@media (hover: hover) { .cta:hover, .big-button:hover { transform: translateY(-2px); } }
-
-.code-view { --line: 1.8em; line-height: var(--line); }
-.now-bar { position: absolute; inset-inline: 0; height: var(--line); background: var(--now); box-shadow: inset 3px 0 var(--kw); transition: transform .28s var(--out); }
-
-/* Είσοδος: οι γραμμές του τίτλου ανεβαίνουν πίσω από μάσκα. Το περιθώριο χωρά τους τόνους και τα πόδια των γραμμάτων */
-@keyframes line-up { from { transform: translateY(112%); } }
-.line { display: block; overflow: hidden; margin: -.14em 0; padding: .14em 0; white-space: nowrap; }
-.line > span { display: block; animation: line-up .9s var(--out) backwards; }
+.cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 5px; background: var(--go); color: var(--on-go); font-weight: 700; transition: transform .2s var(--out); }
+.cta:hover { transform: translateY(-1px); }
+.cta:active { transform: translateY(1px) scale(.98); }
+.rise { animation: rise .6s var(--out) backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-.rise { animation: rise .7s .3s var(--out) backwards; }
-@keyframes window-in { from { opacity: 0; transform: translateY(70px); } }
-.window-in { animation: window-in 1s .35s var(--out) backwards; }
 
-/* Η τιμή κυλά σαν μετρητής */
-.roll { overflow: hidden; }
-.roll > span { animation: line-up .4s var(--out); }
-@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -2% 0 0); } }
-.wipe { animation: wipe .4s var(--out); }
+/* Το site: αρχική και σελίδες πληροφοριών */
+.one-page { --edge: clamp(18px, 4vw, 48px); --hair: color-mix(in srgb, var(--ink) 14%, transparent); line-height: 1.5;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 100dvh; background: var(--edit); color: var(--ink); font-family: -apple-system, 'Inter', system-ui, sans-serif; }
+.one-page > header, .one-page > footer, .home { width: 100%; max-width: calc(1240px + 2 * var(--edge)); margin: 0 auto; padding-inline: var(--edge); }
+.one-page > header { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+@media (max-width: 349px) { .brand { font-size: 0; } }   /* χωρά μόνο το σήμα δίπλα στα χρώματα */
+.one-page > footer { display: flex; flex-wrap: wrap; gap: 0 24px; padding-block: 28px; color: var(--mute); font-size: 14px; }
+.one-page > footer a { padding: 8px 0; }
+.one-page > footer a:hover { color: var(--ink); }
 
-/* Ο κουμπαράς */
-.pig { --pig: color-mix(in srgb, var(--op) 34%, var(--edit)); overflow: visible; }
-.pig-fill { transition: transform .5s .3s var(--out); }
-@keyframes coin { from { transform: translateY(-64px); opacity: 0; } 30% { opacity: 1; } 85% { transform: translateY(32px); opacity: 1; } to { transform: translateY(48px); opacity: 0; } }
-.pig-coin { animation: coin .42s cubic-bezier(.5, 0, .9, .6) both; }
-@keyframes gulp { 40% { transform: scale(1.05, .95); } 70% { transform: scale(.99, 1.02); } }
-.pig-body { transform-origin: 124px 192px; animation: gulp .4s .32s ease-out; }
-@keyframes hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-22px); } }
-.pig-happy { animation: hop .7s .5s ease-in-out; }
-@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
-.pig-eye { transform-origin: 181px 86px; animation: blink 3.4s 1; }
+.home > h1 { padding-top: clamp(12px, 2.4vh, 28px); font-size: clamp(30px, 3.4vw, 44px); line-height: 1.12; text-wrap: balance; }
+.home-lead { max-width: 60ch; margin-top: 12px; color: var(--mute); font-size: clamp(17px, 1.4vw, 19px); text-wrap: pretty; }
 
-/* Σκηνές: παίζουν όταν φανούν */
-.slide { transition: opacity .35s, transform .7s var(--out), visibility .35s; }
-.slide-past, .slide-next { opacity: 0; visibility: hidden; }
-.slide-past { transform: translateY(-48px); }
-.slide-next { transform: translateY(48px); }
-@media (min-width: 1024px) {
-  .chapter { transition: opacity .4s; }
-  .chapter[data-current=false] { opacity: .28; }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 8px; background: var(--go); color: var(--on-go); font-weight: 600; transition: transform .1s, filter .15s; }
+.pill:active { transform: scale(.98); }
+.pill svg { width: 18px; height: 18px; }
+.pill-soon { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--mute); }
+.pill-open { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); }
+@media (hover: hover) { .pill:hover { filter: brightness(1.1); } .pill-open:hover { filter: none; background: var(--hover); } }
+.get-note { max-width: 44ch; color: var(--mute); font-size: 14px; line-height: 1.4; }
+.text-link { min-height: 36px; color: var(--kw); font-weight: 600; }
+.text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 620px) {
+  .pill { flex: 1 1 40%; gap: 6px; padding: 0 6px; font-size: 15px; white-space: nowrap; }
+  .pill-open { flex-basis: 100%; order: -1; }
 }
-.squiggle { position: relative; }
-.squiggle::after {
-  content: ''; position: absolute; inset: auto 0 -1px; height: 7px; background: var(--bad);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 3.500q3.500-5 7 0t7 0' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") left center / 14px 7px repeat-x;
-}
-.scene-on .squiggle::after { animation: wipe .6s .3s var(--out) backwards; }
-.scene-on .wipe-late { animation: rise .5s .8s var(--out) backwards; }
-.scene-on .tick { animation: wipe .35s var(--out) backwards; }
-.scene-off .squiggle::after, .scene-off .wipe-late, .scene-off .tick { opacity: 0; }
 
-.check svg { width: 22px; height: 22px; }
-.swatch-face { transition: box-shadow .2s; }
-.swatch[aria-pressed=true] .swatch-face { box-shadow: 0 0 0 2px var(--edit), 0 0 0 4px var(--ink); }
-.swatch-accent { transform-origin: bottom; transition: transform .45s var(--out); }
-.swatch[aria-pressed=true] .swatch-accent { transform: scaleY(1.8); }
+/* Το περιβάλλον εργασίας σε παρουσίαση */
+.scenes { display: flex; align-items: center; gap: 4px; margin-top: clamp(18px, 3vh, 32px); overflow-x: auto; scrollbar-width: none; }
+.scenes button { flex-shrink: 0; min-height: 44px; padding: 0 14px; border-bottom: 2px solid transparent; color: var(--mute); font-weight: 500; }
+.scenes button:hover { color: var(--ink); }
+.scenes button[aria-pressed=true] { border-color: var(--go); color: var(--ink); font-weight: 600; }
+@media (max-width: 620px) { .scenes button { padding: 0 10px; font-size: 15px; } }
+.scenes .scenes-play { margin-left: auto; }
+.app-window { display: flex; flex-direction: column; height: 610px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 10px; background: var(--edit); box-shadow: 0 18px 44px -18px rgb(0 0 0 / .28); font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.375; user-select: none; -webkit-user-select: none; }
+@media (max-width: 999px) { .app-window { height: 600px; } }
+
+.code-view { --line: 1.5em; position: relative; padding: 6px 0; font-size: 14px; line-height: var(--line); }
+.code-line { position: relative; padding-left: 76px; white-space: pre; }
+.code-line::before { content: attr(data-line); position: absolute; left: 0; width: 48px; text-align: right; color: var(--mute); }
+.code-line.is-wrong { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.code-line.is-wrong::before { color: var(--bad); font-weight: 600; }
+.now-bar { position: absolute; inset: 6px 0 auto; height: var(--line); background: var(--now); transition: transform .28s var(--out); }
+.caret { display: inline-block; width: 2px; height: 1.15em; margin: 0 -1px; vertical-align: -.22em; background: var(--ink); }
+@media (max-width: 620px) { .code-view { font-size: 12.5px; } .code-line { padding-left: 46px; } .code-line::before { width: 30px; } }
+
+.dots { display: flex; }
+.dot { display: grid; place-items: center; width: clamp(27px, 7vw, 32px); height: 44px; }
+.dot span { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); }
+.dot[aria-pressed=true] span { box-shadow: 0 0 0 2px var(--edit), 0 0 0 4px var(--ink); }
+
+/* Όροι, απόρρητο και οι υπόλοιπες σελίδες πληροφοριών */
+.info-page { grid-template-rows: auto 1fr; }
+.info-body { width: 100%; max-width: calc(1240px + 2 * var(--edge)); margin: 0 auto; padding: 0 var(--edge) 110px; }
+.info-nav { display: flex; gap: 4px; margin: 10px calc(-1 * var(--edge)) 0; padding: 0 var(--edge); overflow-x: auto; scrollbar-width: none; font-size: 15px; }
+.info-nav a { flex-shrink: 0; padding: 9px 14px; border-radius: 6px; color: var(--mute); transition: background-color .2s, color .2s; }
+.info-nav a:hover { color: var(--ink); }
+.info-nav a[aria-current] { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font-weight: 600; }
+.info-text { max-width: 680px; padding-top: clamp(30px, 6vh, 64px); font-size: 17px; line-height: 1.65; }
+.info-text h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.12; }
+.info-lead { margin-top: 14px; color: var(--mute); font-size: 19px; line-height: 1.5; text-wrap: pretty; }
+.info-short { margin-top: 24px; padding-left: 1.2em; list-style: disc; font-weight: 600; }
+.info-short li { margin-top: 4px; padding-left: 3px; }
+.info-text h2 { margin-top: 46px; font-size: 23px; font-weight: 650; letter-spacing: -.015em; line-height: 1.25; }
+.info-text section p { margin-top: 10px; }
+.info-text :is(section, form, .sent) a { color: var(--kw); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.info-list { margin-top: 10px; padding-left: 1.2em; list-style: disc; }
+.info-list li { margin-top: 5px; padding-left: 3px; }
+.info-list li::marker { color: var(--mute); }
+.info-text table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 15.5px; line-height: 1.5; text-align: left; }
+.info-text th { padding: 0 18px 9px 0; color: var(--mute); font-size: 14px; font-weight: 500; }
+.info-text td { padding: 13px 18px 13px 0; border-top: 1px solid var(--hair); vertical-align: top; }
+.info-text td:first-child { font-weight: 600; }
+.info-updated { margin-top: 56px; color: var(--mute); font-size: 14.5px; }
+@media (max-width: 620px) {
+  .info-text thead { position: absolute; clip-path: inset(50%); }
+  .info-text :is(tr, td) { display: block; }
+  .info-text tr { padding: 14px 0; border-top: 1px solid var(--hair); }
+  .info-text td { padding: 0 0 6px; border: 0; }
+  .info-text td:not(:first-child)::before { content: attr(data-name) ': '; color: var(--mute); }
+}
+
+.contact { display: grid; margin-top: 34px; }
+.contact label { margin-bottom: 7px; font-weight: 600; font-size: 16px; }
+.contact :is(input, textarea) { width: 100%; padding: 13px 16px; border: 1px solid color-mix(in srgb, var(--ink) 42%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--ink) 4%, var(--edit)); color: var(--ink); font: inherit; line-height: 1.5; resize: vertical; transition: border-color .2s, box-shadow .2s; }
+.contact :is(input, textarea):focus { outline: none; border-color: var(--kw); box-shadow: 0 0 0 3px color-mix(in srgb, var(--kw) 30%, transparent); }
+.contact [aria-invalid=true] { border-color: var(--bad); }
+.contact small { min-height: 24px; margin: 6px 0 20px; color: var(--mute); font-size: 14.5px; line-height: 1.45; }
+.contact .is-bad, small.is-bad { color: var(--bad); }
+.contact-end { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 6px; color: var(--mute); font-size: 14.5px; }
+.contact-end .pill { flex: none; min-width: 150px; }
+.contact-end .pill:disabled { opacity: .6; }
+.sent { margin-top: 34px; padding: 20px 24px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 12%, var(--edit)); }
+.sent h2 { margin: 0 0 6px; }
+
+@media (min-width: 900px) {
+  .info-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 64px; }
+  .info-nav { position: sticky; top: 0; flex-direction: column; align-self: start; margin: 0; padding: clamp(38px, 7vh, 74px) 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: none !important; }
+}
+@media (prefers-contrast: more) { .one-page { --hair: var(--ink); } }
+
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-
-.download-row { transition: padding-left .45s var(--out); }
-.download-arrow { transition: transform .45s var(--out); }
-.download-arrow svg { width: 34px; height: 34px; }
-@media (hover: hover) {
-  .swatch:hover .swatch-accent { transform: scaleY(1.8); }
-  .download-row:hover { padding-left: 20px; }
-  .download-row:hover .download-arrow { transform: translateY(6px); }
-}
 
 /* ── Mobile ─────────────────────────────────────────────────────────────────── */
 /* Remove tap delay on interactive elements */

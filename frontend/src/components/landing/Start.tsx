@@ -3,7 +3,8 @@ import { useColors } from '../../hooks'
 import type { Profile } from '../../profiles'
 import { INITIAL_APPEARANCE } from '../../theme'
 import { InfoLinks } from '../Chrome'
-import { FooterModal, type InfoPage } from '../FooterModal'
+import type { InfoPage } from '../../pages'
+import { InfoScreen } from '../info/InfoScreen'
 import { Logo } from '../icons'
 import { Entry } from './Entry'
 
@@ -11,6 +12,7 @@ import { Entry } from './Entry'
 export function Start({ onEnter }: { onEnter: (profile: Profile) => void }) {
   const [infoPage, setInfoPage] = useState<InfoPage | null>(null)
   useColors(INITIAL_APPEARANCE)
+  if (infoPage) return <InfoScreen page={infoPage} go={setInfoPage} />
   return (
     <div className="flex min-h-dvh flex-col bg-edit text-base text-ink">
       <main className="rise m-auto w-full max-w-[460px] px-6 py-10">
@@ -19,7 +21,6 @@ export function Start({ onEnter }: { onEnter: (profile: Profile) => void }) {
         <Entry onEnter={onEnter} />
       </main>
       <InfoLinks onOpen={setInfoPage} className="justify-center pb-4" />
-      {infoPage && <FooterModal which={infoPage} onClose={() => setInfoPage(null)} onSwitchTo={setInfoPage} />}
     </div>
   )
 }

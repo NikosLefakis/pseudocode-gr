@@ -19,7 +19,6 @@
     "lucide-react": "^0.383.0"
   },
   "devDependencies": {
-    "@fontsource/commissioner": "^6.0.0",
     "@fontsource/inter": "^6.0.0",
     "@fontsource/jetbrains-mono": "^6.0.0",
     "monaco-editor": "^0.50.0",

@@ -151,6 +151,12 @@ const KEYS = [
   ['F5', 'Εκτέλεση, συνέχεια'], [`${MOD}Enter`, 'Εκτέλεση'], ['F10', 'Επόμενη εντολή'], ['F9', 'Σημείο διακοπής'],
   ['Shift F5', 'Διακοπή'], [`${MOD}K`, 'Βρες αρχείο ή εντολή'], [`${MOD}S`, 'Αποθήκευση'], [`${MOD}B`, 'Πλαϊνό πάνελ'],
 ]
+const TOOLS = [
+  ['Πίνακας τιμών', 'Κάτω από τον κώδικα, δίπλα στο «Τερματικό». Γράφει τι άλλαξε κάθε εντολή.'],
+  ['Διάγραμμα ροής', 'Σχεδιάζεται από τον κώδικά σου, με χωριστό διάγραμμα για κάθε υποπρόγραμμα.'],
+  ['Στοίχιση και κεφαλαία', 'Τα δύο πρώτα κουμπιά πάνω από τον κώδικα.'],
+  ['Σύνδεσμος', 'Στέλνει αντίγραφο του προγράμματός σου σε όποιον θέλεις.'],
+]
 const REFERENCE = [
   { title: 'Εντολές', items: ['x ← τιμή', 'ΔΙΑΒΑΣΕ x, y', "ΓΡΑΨΕ 'κείμενο', x"] },
   { title: 'Αποφάσεις', items: ['ΑΝ x > 0 ΤΟΤΕ\n  …\nΑΛΛΙΩΣ\n  …\nΤΕΛΟΣ_ΑΝ', 'ΕΠΙΛΕΞΕ x\n  ΠΕΡΙΠΤΩΣΗ 1\n    …\n  ΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ\n    …\nΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ'] },
@@ -167,6 +173,10 @@ export const HelpPane = () => (
       {KEYS.map(([key, action]) => (
         <div key={key} className="contents"><dt className="font-mono text-[13px] font-semibold">{key}</dt><dd>{action}</dd></div>
       ))}
+    </dl>
+    <PaneTitle>Εργαλεία</PaneTitle>
+    <dl className="space-y-2 px-4 pb-5">
+      {TOOLS.map(([name, use]) => <div key={name}><dt className="font-semibold">{name}</dt><dd className="text-mute">{use}</dd></div>)}
     </dl>
     {REFERENCE.map(({ title, items }) => (
       <section key={title} className="pb-4">

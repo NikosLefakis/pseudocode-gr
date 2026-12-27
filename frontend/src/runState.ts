@@ -1,3 +1,5 @@
+import type { TableRow } from './valueTable.ts'
+
 type Cells = (string | null | Cells)[]
 
 export interface Variable {
@@ -20,13 +22,17 @@ export interface RunState {
   line: number                  // η εντολή που θα εκτελεστεί, 0 όταν δεν είναι σε παύση
   check: string | null
   error: { message: string; line: number } | null
+  table: TableRow[]
+  tableFull: boolean            // το πρόγραμμα έκανε περισσότερα βήματα από όσα χωρά ο πίνακας
 }
+
+interface NewRows { table?: TableRow[]; table_full?: boolean }
 
 export type ServerEvent =
   | { type: 'output'; text: string }
-  | { type: 'input_request'; line: number }
-  | { type: 'paused'; line: number; check: string | null; scope: string; variables: Variable[] }
-  | { type: 'done'; success: boolean; error?: string; error_line?: number; scope?: string; variables?: Variable[] }
+  | { type: 'input_request'; line: number } & NewRows
+  | { type: 'paused'; line: number; check: string | null; scope: string; variables: Variable[] } & NewRows
+  | { type: 'done'; success: boolean; error?: string; error_line?: number; scope?: string; variables?: Variable[] } & NewRows
 
 export type RunAction = ServerEvent
   | { type: 'started'; fileId: string }
@@ -40,6 +46,7 @@ export type RunAction = ServerEvent
 
 export const IDLE: RunState = {
   status: 'idle', fileId: '', lines: [], variables: [], previous: [], scope: '', line: 0, check: null, error: null,
+  table: [], tableFull: false,
 }
 
 export const isActive = ({ status }: RunState) => status === 'running' || status === 'input' || status === 'paused'
@@ -55,6 +62,9 @@ function append(lines: TermLine[], kind: TermLine['kind'], text: string): TermLi
 const snapshot = (state: RunState, scope = '', variables: Variable[] = []) =>
   ({ scope, variables, previous: scope === state.scope ? state.variables : [] })
 
+const withRows = (state: RunState, { table = [], table_full = false }: NewRows) =>
+  ({ table: table.length ? [...state.table, ...table] : state.table, tableFull: table_full })
+
 export function runReducer(state: RunState, action: RunAction): RunState {
   switch (action.type) {
     case 'started':       return { ...IDLE, status: 'running', fileId: action.fileId }
@@ -63,15 +73,15 @@ export function runReducer(state: RunState, action: RunAction): RunState {
     case 'unreachable':
       return { ...state, status: 'idle', line: 0, check: null, lines: append(state.lines, 'info', action.note) }
     case 'output':        return { ...state, lines: append(state.lines, 'out', action.text) }
-    case 'input_request': return { ...state, status: 'input' }
+    case 'input_request': return { ...state, status: 'input', ...withRows(state, action) }
     case 'input_sent':    return { ...state, status: 'running', lines: append(state.lines, 'echo', action.value) }
     case 'paused':
-      return { ...state, status: 'paused', line: action.line, check: action.check, ...snapshot(state, action.scope, action.variables) }
+      return { ...state, status: 'paused', line: action.line, check: action.check, ...snapshot(state, action.scope, action.variables), ...withRows(state, action) }
     case 'resumed':       return { ...state, status: 'running', line: action.stepping ? state.line : 0 }
     case 'done':
       return {
         ...state, status: action.success ? 'done' : 'failed', line: 0, check: null,
-        ...snapshot(state, action.scope, action.variables),
+        ...snapshot(state, action.scope, action.variables), ...withRows(state, action),
         error: action.success ? null : { message: action.error ?? 'Κάτι πήγε στραβά. Δοκίμασε ξανά.', line: action.error_line ?? 0 },
       }
     case 'stopped':

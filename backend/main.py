@@ -3,6 +3,7 @@
 FastAPI backend for the ΓΛΩΣΣΑ online IDE.
 POST /api/execute   – run pseudocode
 POST /api/validate  – syntax-check only
+POST /api/flowchart – boxes of the program's flowcharts
 GET  /api/examples  – return example programs
 GET  /api/health    – liveness probe
 """
@@ -23,6 +24,7 @@ from pydantic import BaseModel, Field
 from interpreter import LexerError, ParseError, compile_glossa, run_glossa
 from interactive import InteractiveSession, done_event
 from exercises import EXERCISES
+from flowchart import FlowchartTooBig, flowcharts
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("glossa")
@@ -139,6 +141,23 @@ def get_exercises():
             "test_count":  len(ex["test_cases"]),
         })
     return {"exercises": public}
+
+
+class CodeRequest(BaseModel):
+    code: str = Field(..., max_length=MAX_CODE_LENGTH)
+
+
+@app.post("/api/flowchart")
+def flowchart(req: CodeRequest, request: Request):
+    """Flowcharts of the main program and its subprograms, or what is wrong with the code."""
+    _check_rate(_client_ip(request))
+    try:
+        # JSONResponse: ο έλεγχος του FastAPI ξαναμπαίνει σε κάθε επίπεδο και δεν αντέχει πολλά ΑΛΛΙΩΣ_ΑΝ
+        return JSONResponse({"charts": flowcharts(compile_glossa(req.code)), "error": None, "error_line": 0})
+    except (LexerError, ParseError) as e:
+        return {"charts": [], "error": e.greek_message, "error_line": e.line}
+    except FlowchartTooBig as e:
+        return {"charts": [], "error": str(e), "error_line": 0}
 
 
 class GradeRequest(BaseModel):

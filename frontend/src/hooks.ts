@@ -6,6 +6,8 @@ import { IDLE, runReducer, type ServerEvent } from './runState'
 import { shortcutFor, type Shortcut } from './shortcuts'
 import { colorsFor, loadAppearance, saveAppearance, type Appearance } from './theme'
 import { adoptChanges, loadWorkspace, saveWorkspace, workspaceKey } from './workspace'
+import { pageAt, PAGES, type InfoPage } from './pages'
+import { isSharedLink, readShared, type Shared } from './share'
 
 export function useMaxWidth(width: number): boolean {
   const query = `(max-width: ${width - 1}px)`
@@ -52,6 +54,25 @@ export function useAppearance(profileId: string) {
 }
 
 /** Τα αρχεία του προφίλ. Κάθε αλλαγή αποθηκεύεται αμέσως· το saved λέει αν τα κατάφερε. */
+/** Το πρόγραμμα του συνδέσμου που άνοιξε κάποιος, ή null. Η `forget` το βγάζει και από τη διεύθυνση. */
+export function useShared() {
+  const [shared, setShared] = useState<Shared | 'broken' | null>(null)
+  useEffect(() => {
+    const read = () => {
+      const { hash } = window.location
+      if (isSharedLink(hash)) readShared(hash).then(found => setShared(found ?? 'broken'))
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+  const forget = useCallback(() => {
+    window.history.replaceState(null, '', window.location.pathname)
+    setShared(null)
+  }, [])
+  return [shared, forget] as const
+}
+
 export function useWorkspace(profile: Profile, onProfileGone: () => void) {
   const [workspace, setWorkspace] = useState(() => loadWorkspace(profile.id))
   const [saved, setSaved] = useState(true)
@@ -168,4 +189,20 @@ export function useRun() {
     },
     clear: () => dispatch({ type: 'cleared' }),
   }
+}
+
+/** Η σελίδα πληροφοριών που δείχνει η διεύθυνση, ή null για την αρχική. */
+export function usePage() {
+  const [page, setPage] = useState(() => pageAt(window.location.pathname))
+  useEffect(() => {
+    const onMove = () => setPage(pageAt(window.location.pathname))
+    window.addEventListener('popstate', onMove)
+    return () => window.removeEventListener('popstate', onMove)
+  }, [])
+  const go = useCallback((next: InfoPage | null) => {
+    window.history.pushState(null, '', PAGES.find(({ id }) => id === next)?.path ?? '/')
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+  return [page, go] as const
 }

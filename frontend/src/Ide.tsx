@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { API } from './config'
 import { gradeSolution } from './grade'
+import { indentCode, upperCommands } from './format'
 import { download, readProgram, titleFromFile } from './files'
 import { useAppearance, useMaxWidth, useRun, useShortcuts, useWorkspace, type Library } from './hooks'
 import type { GlossaFile } from './library'
@@ -11,9 +12,12 @@ import { closeFile, editFile, markSolved, openFile, resetFile } from './workspac
 import { BottomPanel, type BottomTab, type Grading } from './components/BottomPanel'
 import { PhoneNav, RunButtons, StatusBar, InfoLinks, TopBar, ViewRail, type PhoneTab, type View } from './components/Chrome'
 import { CodeEditor, toggleLine, type Cursor, type Problem } from './components/CodeEditor'
+import { CodeTools } from './components/CodeTools'
 import { Dialog } from './components/Dialog'
 import { FilePath, FileTabs } from './components/FileTabs'
-import { FooterModal, type InfoPage } from './components/FooterModal'
+import { FlowchartDialog } from './components/FlowchartDialog'
+import { InfoScreen } from './components/info/InfoScreen'
+import type { InfoPage } from './pages'
 import { NameForm } from './components/NameForm'
 import { Palette, type PaletteItem } from './components/Palette'
 import { ColorsPane, Explorer, HelpPane, SearchPane, StepsPane } from './components/Panes'
@@ -21,6 +25,7 @@ import { PhoneEditor } from './components/PhoneEditor'
 import { ProfileDialog } from './components/ProfileDialog'
 import { ProgramActions } from './components/ProgramActions'
 import { ResizeHandle } from './components/ResizeHandle'
+import { ShareDialog } from './components/ShareDialog'
 import { FileInfo, NextStep, Variables } from './components/SidePanel'
 
 const COMPACT_WIDTH = 1000   // κάτω από εδώ δεν χωρούν όλα τα πάνελ μαζί
@@ -64,6 +69,7 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
   const [reveal, setReveal]         = useState<{ line: number } | null>(null)
   const [notice, setNotice]         = useState('')
   const [naming, setNaming]         = useState<'new' | 'rename' | null>(null)
+  const [tool, setTool]             = useState<'flowchart' | 'share' | null>(null)
   const lastView = useRef<View>('files')
 
   const showView   = (next: View) => { lastView.current = next; setView(next); setPhoneTab('menu') }
@@ -134,6 +140,15 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
     if (gradingHere?.result || gradingHere?.error) setGrading(undefined)
   }
   const edit = (next: string) => { setWorkspace(w => editFile(w, file.id, next)); forgetResults() }
+  /** Αλλαγές που δεν μετακινούν γραμμές, άρα τα σημεία διακοπής μένουν στις ίδιες. */
+  const tidy = (change: (code: string) => string, done: string) => {
+    if (runsHere && isActive(run)) { flash('Σταμάτησε πρώτα την εκτέλεση'); return }
+    const next = change(code)
+    if (next !== code) { edit(next); setBreakpoints([...breakpoints]) }
+    flash(next === code ? 'Είναι ήδη εντάξει' : done)
+  }
+  const indent = () => tidy(indentCode, 'Στοιχίστηκε')
+  const upper  = () => tidy(upperCommands, 'Έγιναν κεφαλαία')
   const reset = () => {
     if (code === file.starter || (runsHere && isActive(run))) return
     if (!window.confirm(file.kind === 'own' ? 'Να σβηστεί ο κώδικάς σου;' : 'Να σβηστούν οι αλλαγές σου σε αυτό το αρχείο;')) return
@@ -181,6 +196,11 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
     ...(file.exerciseId ? [{ name: 'Έλεγχος λύσης', hint: 'Εντολή', go: grade }] : []),
     { name: 'Νέο πρόγραμμα', hint: 'Εντολή', go: () => setNaming('new') },
     { name: 'Κατέβασμα προγράμματος', hint: 'Εντολή', go: () => download(file.fileName, code) },
+    { name: 'Αυτόματη στοίχιση', hint: 'Εντολή', go: indent },
+    { name: 'Εντολές με κεφαλαία', hint: 'Εντολή', go: upper },
+    { name: 'Πίνακας τιμών', hint: 'Εντολή', go: () => showBottom('table') },
+    { name: 'Διάγραμμα ροής', hint: 'Εντολή', go: () => setTool('flowchart') },
+    { name: 'Κοινοποίηση με σύνδεσμο', hint: 'Εντολή', go: () => setTool('share') },
     { name: 'Αναζήτηση στον κώδικα', hint: 'Εντολή', go: () => showView('search') },
     { name: 'Διάλεξε χρώματα', hint: 'Εντολή', go: () => showView('colors') },
     { name: 'Προφίλ και πρόοδος', hint: 'Εντολή', go: () => setProfileOpen(true) },
@@ -204,7 +224,7 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
   }
   const tabs = <FileTabs files={workspace.open.flatMap(id => files.find(f => f.id === id) ?? [])} active={file.id}
     onOpen={open} onClose={id => setWorkspace(w => closeFile(w, id))} />
-  const path = <FilePath file={file} notice={notice} saved={saved} onCopy={copy} onReset={reset} />
+  const path = <FilePath file={file} notice={notice} saved={saved} onIndent={indent} onUpper={upper} onCopy={copy} onReset={reset} />
   const bottom = <BottomPanel tab={bottomTab} onTab={setBottomTab} file={file} run={shownRun} isEmpty={!code.trim()} problem={problems[file.id]}
     grading={gradingHere} onInput={sendInput} onClear={clear} onGrade={grade} onGoTo={line => { open(run.fileId || file.id, line) }} />
   const info = (
@@ -212,6 +232,7 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
       <FileInfo file={file} grading={Boolean(gradingHere?.busy)} onGrade={grade} onKeep={() => add(suggestTitle(workspace, file.title), code)} />
       {program && <ProgramActions program={program} onRename={() => setNaming('rename')} onDelete={remove}
         onCopy={() => add(suggestTitle(workspace, file.title), code)} onDownload={() => download(file.fileName, code)} />}
+      <CodeTools onFlowchart={() => setTool('flowchart')} onShare={() => setTool('share')} />
       {!saved && <p role="alert" className="text-bad">Η συσκευή δεν έχει χώρο ή δεν επιτρέπει αποθήκευση. Κατέβασε τον κώδικά σου για να μη χαθεί.</p>}
     </>
   )
@@ -234,8 +255,10 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
             taken={() => titlesOf(workspace, naming === 'rename' ? file.id : undefined)} />
         </Dialog>
       )}
+      {tool === 'flowchart' && <FlowchartDialog code={code} onGoTo={goTo} onClose={() => setTool(null)} />}
+      {tool === 'share' && <ShareDialog title={file.title} code={code} onClose={() => setTool(null)} />}
       {paletteOpen && <Palette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
-      {infoPage && <FooterModal which={infoPage} onClose={() => setInfoPage(null)} onSwitchTo={setInfoPage} />}
+      {infoPage && <div className="fixed inset-0 z-50 overflow-y-auto"><InfoScreen page={infoPage} go={setInfoPage} /></div>}
     </>
   )
 

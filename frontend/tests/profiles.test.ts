@@ -8,7 +8,7 @@ import { freeName, nameProblem } from '../src/names.ts'
 import { addProgram } from '../src/programs.ts'
 import { editFile, loadWorkspace, markSolved, saveWorkspace } from '../src/workspace.ts'
 import { INITIAL_APPEARANCE, loadAppearance, saveAppearance } from '../src/theme.ts'
-import { DEMO_CODE, DEMO_END, demoAt } from '../src/demo.ts'
+import { SCENES } from '../src/demo.ts'
 import { explainLine } from '../src/explain.ts'
 
 function memory(): Map<string, string> & Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
@@ -134,12 +134,12 @@ test('damaged or blocked storage does not stop anyone from entering', () => {
 })
 
 test('the demo of the landing page explains the real values', () => {
+  const moments = SCENES.find(scene => scene.id === 'steps')!.moments
   const explain = (step: number) => {
-    const { line, variables } = demoAt(step)
-    return explainLine(DEMO_CODE.split('\n')[line - 1], null, variables)
+    const { code, run } = moments[step]
+    return explainLine(code.split('\n')[run.line - 1], null, run.variables)
   }
   assert.equal(explain(2), 'Ισχύει 0 < 100;')
   assert.equal(explain(3), 'ποσό ← 0 + 40')
-  assert.equal(explain(DEMO_END - 1), 'ΓΡΑΨΕ 3')
-  assert.equal(demoAt(DEMO_END).status, 'done')
+  assert.equal(explain(moments.length - 2), 'ΓΡΑΨΕ 3')
 })

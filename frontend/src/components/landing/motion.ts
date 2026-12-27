@@ -3,32 +3,17 @@ import { flushSync } from 'react-dom'
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Γίνεται true την πρώτη φορά που φαίνεται αρκετά το στοιχείο. */
-export function useSeen<T extends Element>(share = 0.6) {
+/** Αν φαίνεται τώρα αρκετά το στοιχείο. Ό,τι κινείται μόνο του σταματά όταν βγει από την οθόνη. */
+export function useOnScreen<T extends Element>(share: number) {
   const ref = useRef<T>(null)
-  const [seen, setSeen] = useState(false)
+  const [visible, setVisible] = useState(false)
   useEffect(() => {
-    if (!ref.current || seen) return
-    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setSeen(true) }, { threshold: share })
+    if (!ref.current) return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: share })
     observer.observe(ref.current)
     return () => observer.disconnect()
-  }, [seen, share])
-  return [ref, seen] as const
-}
-
-/** Ποιο από τα στοιχεία της λίστας περνά από τη μέση της οθόνης. */
-export function useMiddle(count: number) {
-  const items = useRef<(HTMLElement | null)[]>([])
-  const [current, setCurrent] = useState(0)
-  useEffect(() => {
-    const observer = new IntersectionObserver(entries => {
-      const entered = entries.find(entry => entry.isIntersecting)
-      if (entered) setCurrent(items.current.indexOf(entered.target as HTMLElement))
-    }, { rootMargin: '-50% 0px -50% 0px' })
-    items.current.slice(0, count).forEach(item => item && observer.observe(item))
-    return () => observer.disconnect()
-  }, [count])
-  return [current, (i: number) => (item: HTMLElement | null) => { items.current[i] = item }] as const
+  }, [share])
+  return [ref, visible] as const
 }
 
 type WithTransition = Document & { startViewTransition?: (update: () => void) => { ready: Promise<void> } }

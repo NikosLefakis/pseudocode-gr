@@ -3,6 +3,7 @@ import pytest
 
 from exercises import EXERCISES
 from interpreter import run_glossa
+from new_solutions import NEW_REPLACEMENTS, NEW_SOLUTIONS
 
 END = "ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"
 
@@ -14,6 +15,7 @@ REVERSE = """ΟΣΟ n > 0 ΕΠΑΝΑΛΑΒΕ
 
 # Τι συμπληρώνει ο μαθητής: πριν από το τέλος του προγράμματος, ή στη θέση του σχολίου
 SOLUTIONS = {
+    **NEW_SOLUTIONS,
     "ex_hello": "ΓΡΑΨΕ 'Γεια σου, Κοσμε!'",
     "ex_sum2": "ΓΡΑΨΕ a + b",
     "ex_avg3": "mo <- (a + b + c) / 3\nΓΡΑΨΕ mo",
@@ -83,6 +85,7 @@ b <- 1
 ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ""",
 }
 REPLACEMENTS = {
+    **NEW_REPLACEMENTS,
     "ex_positive": ("! Συμπλήρωσε τις υπόλοιπες περιπτώσεις",
                     "ΑΛΛΙΩΣ_ΑΝ x < 0 ΤΟΤΕ\n  ΓΡΑΨΕ 'ΑΡΝΗΤΙΚΟΣ'\nΑΛΛΙΩΣ\n  ΓΡΑΨΕ 'ΜΗΔΕΝ'"),
     "ex_count_pos": ("! Μέτρησε θετικούς και αρνητικούς",
@@ -102,3 +105,13 @@ def test_a_correct_solution_passes_every_test_case(exercise):
         result = run_glossa(solve(exercise), case["inputs"])
         assert result["success"], result["error"]
         assert result["output"].rstrip("\n") == case["expected"].rstrip("\n")
+
+
+def test_ids_are_unique():
+    assert len({e["id"] for e in EXERCISES}) == len(EXERCISES)
+
+
+@pytest.mark.parametrize("exercise", EXERCISES, ids=lambda e: e["id"])
+def test_the_starter_code_alone_does_not_pass(exercise):
+    assert not all(run_glossa(exercise["starter_code"], case["inputs"])["output"].rstrip("\n") == case["expected"]
+                   for case in exercise["test_cases"])

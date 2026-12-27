@@ -2,7 +2,7 @@ import { IS_DESKTOP } from '../config'
 import type { ReactNode } from 'react'
 import { isActive, type RunState } from '../runState'
 import { isGuest, type Profile } from '../profiles'
-import type { InfoPage } from './FooterModal'
+import { DESKTOP_PAGES, PAGES, type InfoPage } from '../pages'
 import { Icon, Logo } from './icons'
 import { MOD } from './ui'
 
@@ -71,17 +71,13 @@ export const ViewRail = ({ view, onView, horizontal = false }: { view: View | nu
 )
 
 /* ── Κάτω μπάρα ─────────────────────────────────────────────────────────── */
-const ALL_PAGES: [InfoPage, string][] = [
-  ['terms', 'Όροι χρήσης'], ['privacy', 'Απόρρητο'], ['cookies', 'Cookies'], ['credits', 'Αναφορά'], ['contact', 'Επικοινωνία'],
-]
-// Οι όροι, τα cookies και η φόρμα επικοινωνίας αφορούν το site· η εφαρμογή δεν μιλά με διακομιστή
-const INFO_PAGES = IS_DESKTOP ? ALL_PAGES.filter(([id]) => id === 'privacy' || id === 'credits') : ALL_PAGES
-
+const INFO_LINK = 'min-h-[27px] px-2 hover:text-ink hover:underline'
+/** Στο site ανοίγουν σε νέα καρτέλα, για να μη χαθεί το πρόγραμμα που τρέχει. Στην εφαρμογή ανοίγουν από πάνω. */
 export const InfoLinks = ({ onOpen, className = '' }: { onOpen: (page: InfoPage) => void; className?: string }) => (
   <div role="contentinfo" className={`flex text-[13px] text-mute ${className}`}>
-    {INFO_PAGES.map(([id, name]) => (
-      <button key={id} type="button" data-dense onClick={() => onOpen(id)} className="min-h-[27px] px-2 hover:text-ink hover:underline">{name}</button>
-    ))}
+    {IS_DESKTOP
+      ? DESKTOP_PAGES.map(({ id, name }) => <button key={id} type="button" data-dense onClick={() => onOpen(id)} className={INFO_LINK}>{name}</button>)
+      : PAGES.map(({ id, name, path }) => <a key={id} href={path} target="_blank" rel="noopener" className={INFO_LINK}>{name}</a>)}
   </div>
 )
 

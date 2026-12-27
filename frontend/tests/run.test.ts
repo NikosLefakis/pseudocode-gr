@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { hasChanged, IDLE, isActive, runReducer, type RunAction, type Variable } from '../src/runState.ts'
 import { explainLine } from '../src/explain.ts'
+import { columnsOf } from '../src/valueTable.ts'
 import { shortcutFor } from '../src/shortcuts.ts'
 
 const play = (...actions: RunAction[]) => actions.reduce(runReducer, IDLE)
@@ -66,4 +67,19 @@ test('shortcuts follow the usual editors, with a Greek keyboard too', () => {
   assert.equal(press('Enter'), null)
   assert.equal(press('κ', { code: 'KeyK', metaKey: true }), 'palette')
   assert.equal(press('F10'), 'step')
+})
+
+test('the value table grows with every message and starts empty in the next run', () => {
+  const row = (line: number) => ({ line, scope: '', values: { x: String(line) }, output: '' })
+  const state = play(started, { type: 'input_request', line: 1, table: [row(1)] }, { ...paused(3, [x('1')]), table: [row(2)] } as RunAction,
+    { type: 'done', success: true, table: [row(3)], table_full: true })
+  assert.deepEqual([state.table.map(r => r.line), state.tableFull], [[1, 2, 3], true])
+  assert.deepEqual(runReducer(state, started).table, [])
+})
+
+test('the table has one column for each variable of each subprogram', () => {
+  assert.deepEqual(columnsOf([
+    { line: 1, scope: '', values: { x: '1' }, output: '' }, { line: 5, scope: 'Φ', values: { x: '2' }, output: '' },
+    { line: 2, scope: '', values: { y: '3', x: '4' }, output: '' }, { line: 3, scope: '', values: {}, output: 'ω' },
+  ]), [{ scope: '', name: 'x' }, { scope: '', name: 'y' }, { scope: 'Φ', name: 'x' }])
 })

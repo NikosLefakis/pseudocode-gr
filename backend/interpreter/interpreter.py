@@ -191,7 +191,7 @@ class Interpreter:
         self._in_idx   = 0
         self._input_fn = input_fn            # callable(line_num) -> str, blocking
         self._output_fn= output_fn           # callable(text) -> None, streaming
-        self._trace_fn = trace_fn            # callable(line, check) -> None, πριν από κάθε εντολή
+        self._trace_fn = trace_fn            # callable(line, check, counter) -> None, πριν από κάθε εντολή
         self._env      = Environment()       # εκεί όπου βρίσκεται τώρα η εκτέλεση
         self._output   : List[str] = []
         self._steps    = 0
@@ -232,16 +232,21 @@ class Interpreter:
         self._env = env
         return ''.join(self._output)
 
-    def variables(self) -> List[dict]:
-        """Names, types and values where the execution is now, ready to be shown."""
-        return [self._describe(name) for name in self._env.names()]
+    def variables(self, env: Optional[Environment] = None) -> List[dict]:
+        """Names, types and values, ready to be shown. Without `env`, where the execution is now."""
+        env = env or self._env
+        return [self._describe(name, env) for name in env.names()]
+
+    @property
+    def env(self) -> Environment:
+        return self._env
 
     def scope(self) -> str:
         return self._env.scope
 
-    def _describe(self, name: str) -> dict:
-        value = self._env.raw(name)
-        shown = {"name": name, "type": None if self._env.is_constant(name) else self._env.type_of(name)}
+    def _describe(self, name: str, env: Environment) -> dict:
+        value = env.raw(name)
+        shown = {"name": name, "type": None if env.is_constant(name) else env.type_of(name)}
         if not isinstance(value, list):
             return {**shown, "value": self._shown_value(value)}
         dims, row = [], value
@@ -270,10 +275,10 @@ class Interpreter:
                 e.line = e.line or stmt.line
                 raise
 
-    def _trace(self, line: int, env: Environment, check: Optional[str] = None):
+    def _trace(self, line: int, env: Environment, check: Optional[str] = None, counter: Optional[str] = None):
         self._env = env
         if self._trace_fn:
-            self._trace_fn(line, check)
+            self._trace_fn(line, check, counter)
 
     def _run_stmt(self, node: Node, env: Environment):
         self._tick()
@@ -297,6 +302,7 @@ class Interpreter:
                 v = self._eval(expr, env)
                 parts.append(self._to_str(v))
             line_out = ' '.join(parts) + '\n'
+            self._env = env   # μια συνάρτηση μέσα στο ΓΡΑΨΕ άφησε εδώ τις δικές της μεταβλητές
             self._emit(line_out)
 
         elif isinstance(node, WriteNlStmt):
@@ -305,6 +311,7 @@ class Interpreter:
                 v = self._eval(expr, env)
                 parts.append(self._to_str(v))
             line_out = ' '.join(parts)   # no trailing newline
+            self._env = env
             self._emit(line_out)
 
         elif isinstance(node, SelectStmt):
@@ -365,7 +372,7 @@ class Interpreter:
     def _for_continues(self, node: ForStmt, end: Any, step: Any, env: Environment) -> bool:
         value = env.get(node.var)
         op = '<=' if step > 0 else '>='
-        self._trace(node.line, env, f"{self._to_str(value)} {op} {self._to_str(end)}")
+        self._trace(node.line, env, f"{self._to_str(value)} {op} {self._to_str(end)}", counter=node.var)
         return value <= end if step > 0 else value >= end
 
     def _case_matches(self, case: CaseClause, value: Any, env: Environment) -> bool:

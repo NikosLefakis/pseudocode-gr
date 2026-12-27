@@ -1,6 +1,9 @@
 export const API = import.meta.env.VITE_API_URL || ''
 export const IS_DESKTOP = import.meta.env.MODE === 'desktop'
 
+/** Η διεύθυνση που μπαίνει στους συνδέσμους κοινοποίησης. */
+export const SITE = IS_DESKTOP ? 'https://pseudocode.gr' : window.location.origin
+
 /** Πού μένουν τα προφίλ, για κείμενα όπως «σε αυτόν τον …». */
 export const STORAGE_PLACE = IS_DESKTOP ? 'υπολογιστή' : 'browser'
 

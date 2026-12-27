@@ -15,6 +15,7 @@ from typing import Callable, Iterable, Optional
 
 from interpreter import (INTERNAL_ERROR, TOO_MUCH_OUTPUT, Interpreter, LexerError, ParseError,
                          RuntimeError_, StepLimitExceeded, compile_glossa)
+from value_table import ValueTable
 
 logger = logging.getLogger("glossa")
 
@@ -45,6 +46,7 @@ class InteractiveSession:
         # Κάθε εντολή συνέχειας: (βήμα, σημεία διακοπής), ή None όταν ακυρώνεται
         self._commands: queue.Queue[Optional[tuple[bool, frozenset[int]]]] = queue.Queue()
         self._interpreter = Interpreter(input_fn=self._read, output_fn=self._write, trace_fn=self._trace)
+        self._table = ValueTable(self._interpreter.variables)
 
     def provide_input(self, value: str):
         self._inputs.put(value)
@@ -74,13 +76,17 @@ class InteractiveSession:
         except Exception:
             logger.exception("interpreter bug")
             event = done_event(INTERNAL_ERROR)
+        self._table.finish()
         self._emit({**event, **self._state()})
 
     def _state(self) -> dict:
-        return {"scope": self._interpreter.scope(), "variables": self._interpreter.variables()}
+        return {"scope": self._interpreter.scope(), "variables": self._interpreter.variables(), **self._new_rows()}
+
+    def _new_rows(self) -> dict:
+        return {"table": self._table.take(), "table_full": self._table.full}
 
     def _read(self, line: int) -> str:
-        self._emit({"type": "input_request", "line": line})
+        self._emit({"type": "input_request", "line": line, **self._new_rows()})
         try:
             value = self._inputs.get(timeout=INPUT_TIMEOUT)
         except queue.Empty:
@@ -89,9 +95,10 @@ class InteractiveSession:
             raise SessionCancelled
         return value
 
-    def _trace(self, line: int, check: Optional[str]):
+    def _trace(self, line: int, check: Optional[str], counter: Optional[str]):
         if self._cancelled.is_set():
             raise SessionCancelled
+        self._table.step(line, self._interpreter.env, counter)
         if not (self._stepping or line in self._breakpoints):
             return
         self._emit({"type": "paused", "line": line, "check": check, **self._state()})
@@ -109,4 +116,5 @@ class InteractiveSession:
         self._out_chars += len(text)
         if self._out_chars > MAX_OUTPUT:
             raise StepLimitExceeded(TOO_MUCH_OUTPUT)
+        self._table.output(text, self._interpreter.env)
         self._emit({"type": "output", "text": text})

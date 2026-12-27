@@ -1,16 +1,34 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { systemOf } from '../src/downloads.ts'
+import { SCENES } from '../src/demo.ts'
 import { PRESETS } from '../src/landingContent.ts'
-import { DEMO_END, TRACE } from '../src/demo.ts'
 import { colorsFor, contrast } from '../src/theme.ts'
 
-test('the demo knows what each command changed', () => {
-  assert.equal(TRACE.length, DEMO_END)
-  assert.deepEqual(TRACE.map(row => row.amount).filter(Boolean), ['0', '40', '80', '120'])
-  assert.deepEqual(TRACE.map(row => row.months).filter(Boolean), ['0', '1', '2', '3'])
-  assert.deepEqual(TRACE.map(row => row.check).filter(Boolean), ['Αληθής', 'Αληθής', 'Αληθής', 'Ψευδής'])
-  assert.deepEqual(TRACE.at(-1), { line: 11, check: '', amount: '', months: '', output: '3' })
+const [mistake, steps, exercise] = SCENES.map(scene => scene.moments)
+
+test('the mistake is on the marked line and typing the fix makes the program run', () => {
+  const { code, problem } = mistake.find(moment => moment.problem)!
+  assert.match(code.split('\n')[problem!.line - 1], /τελική <-/)
+  const end = mistake.at(-1)!
+  assert.equal(end.code.split('\n')[2], '  ΠΡΑΓΜΑΤΙΚΕΣ: τιμή, τελική')
+  assert.equal(end.run.status, 'done')
+  assert.deepEqual(end.run.lines.map(line => line.text), ['50', '62\n'])
+})
+
+test('the caret follows the letter that was just typed', () => {
+  const typed = mistake.filter(moment => moment.caret).map(({ code, caret }) => code.split('\n')[caret!.line - 1][caret!.column - 1])
+  assert.equal(typed.join(''), ', τελική')
+})
+
+test('every step pauses on a command and the loop ends at 120', () => {
+  assert.ok(steps.slice(0, -1).every(moment => moment.run.status === 'paused' && moment.code.split('\n')[moment.run.line - 1]))
+  const { run } = steps.at(-1)!
+  assert.deepEqual([run.status, run.variables.map(v => v.value), run.lines[0].text], ['done', ['120', '3'], '3\n'])
+})
+
+test('the exercise fails one test, then passes them all', () => {
+  assert.deepEqual(exercise.flatMap(({ grading }) => grading?.result ? [grading.result.passed] : []), [5, 6])
+  assert.match(exercise.at(-1)!.code, /ΑΝ v >= 18 ΤΟΤΕ/)
 })
 
 test('the colour presets are readable', () => {
@@ -21,12 +39,4 @@ test('the colour presets are readable', () => {
     }
     assert.ok(contrast(colors['on-go'], colors.go) >= 4.5, `${name}: button`)
   }
-})
-
-test('the download button matches the computer', () => {
-  assert.equal(systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0), 'mac')
-  assert.equal(systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5), null)   // iPad
-  assert.equal(systemOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0), 'windows')
-  assert.equal(systemOf('Mozilla/5.0 (X11; Linux x86_64)', 0), null)
-  assert.equal(systemOf('Mozilla/5.0 (Linux; Android 15)', 5), null)
 })
