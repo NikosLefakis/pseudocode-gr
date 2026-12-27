@@ -1,8 +1,10 @@
 import { useId, useState } from 'react'
 import { STORAGE_PLACE } from '../../config'
 import { createProfile, GUEST, loadProfiles, MAX_NAME, type Profile } from '../../profiles'
+import { loadAppearance } from '../../theme'
 import { loadWorkspace } from '../../workspace'
 import type { AuthMode } from '../AuthDialog'
+import { Avatar } from '../Avatar'
 import { Icon } from '../icons'
 import { NameForm } from '../NameForm'
 
@@ -20,6 +22,7 @@ export function Entry({ onEnter, onAuth }: { onEnter: (profile: Profile, isNew: 
               <li key={profile.id} className="border-b border-rule last:border-b-0">
                 <button type="button" onClick={() => onEnter(profile, false)}
                   className="group flex min-h-[52px] w-full items-center gap-3 px-4 text-left hover:bg-hover">
+                  <Avatar name={profile.name} look={loadAppearance(profile.id).avatar} />
                   <span className="min-w-0 flex-1 truncate font-semibold">{profile.name}</span>
                   <span className="shrink-0 text-sm text-mute">{solvedText(loadWorkspace(profile.id).solved.length)}</span>
                   <span className="transition-transform group-hover:translate-x-0.5">{Icon.chevron}</span>

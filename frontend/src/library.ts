@@ -51,6 +51,9 @@ export async function fetchLibrary(api: string): Promise<GlossaFile[]> {
 /** Χωρίς τόνους και κεφαλαία, ώστε το «ψηφια» να βρίσκει το «Ψηφία». */
 export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ')
 
+/** Η πρώτη άσκηση που δεν έχει λυθεί, με τη σειρά της ύλης. */
+export const nextExercise = (exercises: GlossaFile[], solved: string[]) => exercises.find(f => !solved.includes(f.id))
+
 export function groupByCategory(files: GlossaFile[]): { name: string; files: GlossaFile[] }[] {
   return [...new Set(files.map(f => f.category))]
     .map(name => ({ name, files: files.filter(f => f.category === name) }))

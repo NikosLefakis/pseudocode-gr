@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DOWNLOADS } from '../../downloads'
+import { APP_VERSION, DOWNLOADS } from '../../downloads'
 import { PAGES, type InfoPage } from '../../pages'
 import type { Profile } from '../../profiles'
 import { INITIAL_APPEARANCE, loadAppearance, saveAppearance } from '../../theme'
@@ -20,6 +20,7 @@ export function Landing({ appearance, onAppearance, go, onEnter, ...account }: C
   // Τα χρώματα της σελίδας περνούν σε όποιον δεν έχει ακόμη δικά του, και στο «Χωρίς προφίλ»
   const enter = (profile: Profile, isNew: boolean) => {
     if (isNew || loadAppearance(profile.id) === INITIAL_APPEARANCE) saveAppearance(appearance, profile.id)
+    setEntering(false)      // κλείνει πριν από τη μετάβαση, για να φανεί το πλαίσιο που μεγαλώνει
     onEnter(profile)
   }
   const auth = (mode: AuthMode) => { setEntering(false); account.onAuth(mode, appearance) }   // ο νέος λογαριασμός κρατά αυτά τα χρώματα
@@ -41,13 +42,16 @@ export function Landing({ appearance, onAppearance, go, onEnter, ...account }: C
         <PiggyRun light={appearance.base === 'light'} />
         <nav aria-label="Λήψη" className="get">
           {DOWNLOADS.map(({ id, name, detail, url }) => (
-            url ? <a key={id} href={url} download className="pill">{Icon.download}<Choice name={name} detail={detail} /></a>
+            url ? <a key={id} href={url} download data-pig="cheer" className="pill">{Icon.download}<Choice name={name} detail={detail} /></a>
                 : <span key={id} className="pill pill-soon"><Choice name={name} detail="Ετοιμάζεται" /></span>
           ))}
-          <button type="button" data-dense onClick={() => setEntering(true)} className={`pill pill-open ${hasDownload ? '' : 'is-main'}`}><Choice name="Άνοιγμα στον browser" detail="Χωρίς εγκατάσταση" />{Icon.chevron}</button>
+          <button type="button" data-dense data-pig="look" onClick={() => setEntering(true)} className={`pill pill-open ${hasDownload ? '' : 'is-main'}`}><Choice name="Άνοιγμα στον browser" detail="Χωρίς εγκατάσταση" />{Icon.chevron}</button>
         </nav>
       </main>
-      <footer>{PAGES.map(({ id, name, path }) => <PageAnchor key={id} path={path} go={go}>{name}</PageAnchor>)}</footer>
+      <footer>
+        <p><strong>PseudocodeGR</strong> Έκδοση {APP_VERSION}</p>
+        <nav aria-label="Πληροφορίες">{PAGES.map(({ id, name, path }) => <PageAnchor key={id} path={path} go={go}>{name}</PageAnchor>)}</nav>
+      </footer>
       {entering && <Dialog title="Καλώς ήρθες" onClose={() => setEntering(false)}><Entry onEnter={enter} onAuth={account.accounts.enabled && !account.accounts.account ? auth : undefined} /></Dialog>}
     </div>
   )

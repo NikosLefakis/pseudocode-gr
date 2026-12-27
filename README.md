@@ -199,7 +199,7 @@ uvicorn main:app --reload --port 8000
 
 # Frontend (νέο terminal)
 cd frontend
-npm install
+npm ci
 npm run dev      # http://localhost:5173
 ```
 
@@ -208,7 +208,7 @@ npm run dev      # http://localhost:5173
 - `src/profiles.ts`: προφίλ μαθητών στο `localStorage`, χωρίς κωδικό και χωρίς διακομιστή. Χωρίς προφίλ όλα δουλεύουν το ίδιο.
 - `src/programs.ts`: τα προγράμματα κάθε μαθητή· `src/files.ts`: κατέβασμα και άνοιγμα `.gls`· `src/backup.ts`: ολόκληρο προφίλ σε αρχείο.
 - `src/theme.ts`, `workspace.ts`, `runState.ts`, `explain.ts`, `shortcuts.ts`: λογική χωρίς React, με τεστ στο `tests/`.
-- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από το `.env.production`, στα `VITE_DOWNLOAD_MAC`
+- `src/downloads.ts`: τα κουμπιά λήψης της αρχικής σελίδας. Οι διευθύνσεις έρχονται από το `.env`, στα `VITE_DOWNLOAD_MAC`
   και `VITE_DOWNLOAD_WINDOWS`. Όποιο λείπει γράφει «Ετοιμάζεται».
 - `src/hooks.ts`: WebSocket, χρώματα και συντομεύσεις μέσα στο React.
 
@@ -258,8 +258,10 @@ cd backend && DATABASE_URL=sqlite:////tmp/pseudocode-dev.db uvicorn main:app --p
 
 ## Ασφάλεια Production
 
-- **Rate limiting:** 20 αιτήσεις/λεπτό ανά IP (nginx + FastAPI)
-- **Timeout:** Εκτέλεση τερματίζεται μετά από 200.000 βήματα (≈infinite loop guard)
+- **Rate limiting:** 30 αιτήσεις/λεπτό ανά IP, 120 εκτελέσεις/λεπτό από τον editor (`backend/guards.py`)
+- **Timeout:** Εκτέλεση τερματίζεται μετά από 200.000 βήματα ή 5 δευτερόλεπτα επεξεργαστή
 - **Max output:** 5.000 χαρακτήρες εξόδου
-- **CORS:** Περιόρισε το `allow_origins` στο domain σου για production
+- **CORS:** Μόνο το `https://pseudocode-gr.vercel.app`. Σε άλλο domain άλλαξε το `allow_origins` στο `backend/main.py`
+- **CSP:** Στο `frontend/vercel.json`. Κάθε νέα εξωτερική διεύθυνση (API, fonts, scripts) πρέπει να προστεθεί εκεί, αλλιώς ο browser την μπλοκάρει
+- **IP επισκέπτη:** Από την `CF-Connecting-IP` στο Render και την `X-Real-IP` πίσω από το `nginx.conf`. Με άλλον proxy άλλαξε το `client_ip` στο `backend/guards.py`
 - **Input validation:** Pydantic + max_length σε όλα τα fields

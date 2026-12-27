@@ -10,15 +10,15 @@ from __future__ import annotations
 import json
 import os
 import re
-import threading
-import time
-from collections import defaultdict
-from typing import Any, Callable, Dict, List, Optional
+import unicodedata
+from typing import Any, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from guards import Limiter, claimed_ip, client_ip
 
 from . import mailer
 from .passwords import hash_password, is_correct, password_problem
@@ -46,30 +46,6 @@ RESET_MAIL = """Γεια σου {name},
 
 Αν δεν το ζήτησες εσύ, αγνόησε αυτό το μήνυμα. Ο κωδικός σου δεν άλλαξε.
 """
-
-
-class Limiter:
-    """Πόσες φορές επιτρέπεται κάτι σε ένα διάστημα. Στη μνήμη: κάθε διεργασία μετρά χωριστά
-    (στο Docker είναι 4) και ξεκινά από την αρχή σε κάθε επανεκκίνηση."""
-
-    def __init__(self, times: int, seconds: int):
-        self._times, self._seconds = times, seconds
-        self._seen: Dict[str, List[float]] = defaultdict(list)
-        self._lock = threading.Lock()
-
-    def check(self, key: str):
-        now = time.time()
-        with self._lock:
-            if len(self._seen) > 10_000:
-                self._seen = defaultdict(list, {k: v for k, v in self._seen.items() if now - v[-1] < self._seconds})
-            recent = [t for t in self._seen[key] if now - t < self._seconds]
-            if len(recent) >= self._times:
-                raise HTTPException(429, TOO_MANY)
-            self._seen[key] = [*recent, now]
-
-    def forget(self, key: str):
-        with self._lock:
-            self._seen.pop(key, None)
 
 
 class SignUp(BaseModel):
@@ -105,15 +81,20 @@ class Reset(BaseModel):
     password: str = Field(max_length=1000)
 
 
+def plain(text: str) -> str:
+    """Χωρίς χαρακτήρες ελέγχου και μισά σύμβολα, που η Postgres δεν τα δέχεται μέσα σε κείμενο."""
+    return "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cs"))
+
+
 def clean_email(email: str) -> str:
     email = email.strip().lower()
-    if len(email) > MAX_EMAIL or not _EMAIL.fullmatch(email):
+    if len(email) > MAX_EMAIL or not email.isprintable() or not _EMAIL.fullmatch(email):
         raise HTTPException(400, "Αυτό δεν μοιάζει με email.")
     return email
 
 
 def clean_name(name: str) -> str:
-    name = " ".join(name.split())
+    name = " ".join(plain(name).split())
     if not name or len(name) > MAX_NAME:
         raise HTTPException(400, f"Γράψε ένα όνομα έως {MAX_NAME} χαρακτήρες.")
     return name
@@ -137,14 +118,19 @@ def device_name(request: Request) -> str:
     return " σε ".join(filter(None, (browser, system))) or "Άγνωστη συσκευή"
 
 
-def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> APIRouter:
+def make_router(store: AccountStore) -> APIRouter:
     def no_store(response: Response):
         response.headers["Cache-Control"] = "no-store"
 
     router = APIRouter(prefix="/api/account", dependencies=[Depends(no_store)])
-    per_ip    = Limiter(60, 600)    # χωράει μια τάξη πίσω από κοινή IP
-    per_email = Limiter(10, 900)    # η IP αλλάζει εύκολα, ο λογαριασμός που δέχεται επίθεση όχι
-    mails     = Limiter(3, 3600)
+    per_ip    = Limiter(60, 600, TOO_MANY)    # χωράει μια τάξη πίσω από κοινή IP
+    per_peer  = Limiter(600, 600, TOO_MANY)   # από τον ίδιο διακομιστή της Vercel περνούν πολλοί μαζί
+    per_email = Limiter(10, 900, TOO_MANY)    # η IP αλλάζει εύκολα, ο λογαριασμός που δέχεται επίθεση όχι
+    mails     = Limiter(3, 3600, TOO_MANY)
+
+    def check_ip(request: Request):
+        per_peer.check(client_ip(request))
+        per_ip.check(claimed_ip(request))
 
     def set_cookie(request: Request, response: Response, token: str, remember: bool):
         response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS if remember else None, path="/api/account",
@@ -174,7 +160,7 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
 
     @router.post("/signup")
     def sign_up(body: SignUp, request: Request, response: Response):
-        per_ip.check(client_ip(request))
+        check_ip(request)
         email, name = clean_email(body.email), clean_name(body.name)
         try:
             account = store.create(email, name, checked_hash(body.password, email))
@@ -185,8 +171,8 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
 
     @router.post("/login")
     def log_in(body: LogIn, request: Request, response: Response):
-        per_ip.check(client_ip(request))
-        email = body.email.strip().lower()[:MAX_EMAIL]
+        check_ip(request)
+        email = plain(body.email).strip().lower()[:MAX_EMAIL]
         per_email.check(email)
         account = store.by_email(email)
         if not is_correct(body.password, account and account["password"]):
@@ -221,7 +207,7 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
         email = clean_email(body.email)
         confirm(account, body.password)
         try:
-            store.change(account["id"], email=email)
+            store.change_email(account["id"], email)
         except EmailTaken:
             raise HTTPException(409, "Υπάρχει ήδη λογαριασμός με αυτό το email.")
         return public({**account, "email": email})
@@ -249,7 +235,7 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
     def forgot(body: Forgot, request: Request, tasks: BackgroundTasks):
         if not mailer.can_send():
             raise HTTPException(503, "Η αλλαγή κωδικού με email δεν είναι διαθέσιμη αυτή τη στιγμή.")
-        per_ip.check(client_ip(request))
+        check_ip(request)
         email = clean_email(body.email)
         mails.check(email)
         # Μετά την απάντηση, που είναι ίδια είτε υπάρχει ο λογαριασμός είτε όχι
@@ -258,7 +244,7 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
 
     @router.post("/reset")
     def reset(body: Reset, request: Request, response: Response):
-        per_ip.check(client_ip(request))
+        check_ip(request)
         account = store.by_reset(body.token)
         if not account:
             raise HTTPException(400, OLD_LINK)
@@ -279,12 +265,13 @@ def make_router(store: AccountStore, client_ip: Callable[[Request], str]) -> API
         try:
             body: Any = json.loads(raw)
             version, data = body["version"], body["data"]
+            text = json.dumps(data)
         except (ValueError, KeyError, TypeError, RecursionError):
             raise HTTPException(400, "Τα δεδομένα δεν έφτασαν σωστά.")
         # Η Postgres δεν δέχεται τον χαρακτήρα NUL μέσα σε κείμενο· το JSON τον κρατά γραμμένο ως \u0000
         if type(version) is not int or not isinstance(data, dict):
             raise HTTPException(400, "Τα δεδομένα δεν έφτασαν σωστά.")
-        if store.save_data(account["id"], version, json.dumps(data)):
+        if store.save_data(account["id"], version, text):
             return {"version": version + 1}
         # Αποθήκευσε άλλη συσκευή: παίρνει ό,τι υπάρχει, το ενώνει με το δικό της και ξαναδοκιμάζει
         return JSONResponse(saved(signed_in(request)), 409)

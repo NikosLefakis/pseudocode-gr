@@ -29,7 +29,7 @@ export function NameForm({ label, action, max, taken, onSubmit, initial = '', pl
       <label htmlFor={id} className="block pb-2 font-bold">{label}</label>
       <div className="flex gap-2">
         <input id={id} value={name} maxLength={max} autoComplete="off" spellCheck={false} placeholder={placeholder}
-          autoFocus={focused} onFocus={e => { if (initial) e.target.select() }}
+          autoFocus={focused} data-autofocus={focused || undefined} onFocus={e => { if (initial) e.target.select() }}
           onChange={e => { setName(e.target.value); setProblem(null) }}
           aria-invalid={Boolean(problem)} aria-describedby={note ? `${id}-note` : undefined}
           className="field min-w-0 flex-1" />

@@ -29,7 +29,7 @@ def password_problem(password: str, email: str) -> str | None:
 
 def _scrypt(password: str, salt: bytes) -> bytes:
     with _at_once:
-        return hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, maxmem=64 * 1024 * 1024)
+        return hashlib.scrypt(password.encode(errors="surrogatepass"), salt=salt, n=_N, r=_R, p=_P, maxmem=64 * 1024 * 1024)
 
 
 def hash_password(password: str) -> str:
@@ -51,4 +51,4 @@ def new_token() -> str:
 
 
 def fingerprint(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+    return hashlib.sha256(token.encode(errors="surrogatepass")).hexdigest()

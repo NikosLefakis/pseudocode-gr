@@ -1,4 +1,4 @@
-// Χτίζει το frontend για την εφαρμογή. Δουλεύει σε αντίγραφο, γιατί το frontend/node_modules είναι μέσα στο git.
+// Χτίζει το frontend για την εφαρμογή. Δουλεύει σε αντίγραφο, για να μην πειράζει το frontend/node_modules.
 const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -14,6 +14,6 @@ fs.mkdirSync(copy, { recursive: true })
 for (const name of fs.readdirSync(copy)) if (name !== 'node_modules') fs.rmSync(path.join(copy, name), { recursive: true })
 for (const name of fs.readdirSync(source)) if (!KEPT_OUT.has(name)) fs.cpSync(path.join(source, name), path.join(copy, name), { recursive: true })
 
-npm('install', '--no-audit', '--no-fund')
+npm('ci', '--no-audit', '--no-fund')
 npm('run', 'build', '--', '--mode', 'desktop', '--outDir', renderer, '--emptyOutDir')
 fs.cpSync(path.join(copy, 'node_modules', 'monaco-editor', 'min', 'vs'), path.join(renderer, 'vs'), { recursive: true })

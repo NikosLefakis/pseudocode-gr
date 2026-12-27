@@ -28,7 +28,7 @@ def database(tmp_path):
 @pytest.fixture
 def new_client(database):
     app = FastAPI()
-    app.include_router(api.make_router(database, lambda request: "ip"))
+    app.include_router(api.make_router(database))
     return lambda: TestClient(app)
 
 

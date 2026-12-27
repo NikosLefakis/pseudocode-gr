@@ -7,6 +7,7 @@ POST /api/flowchart – boxes of the program's flowcharts
 GET  /api/examples  – return example programs
 GET  /api/health    – liveness probe
 /api/account/*      – optional accounts, see accounts/api.py
+POST /api/contact   – contact form, see contact.py
 """
 
 from __future__ import annotations
@@ -15,18 +16,20 @@ import concurrent.futures
 import os
 import time
 import logging
-from typing import List, Optional
+from collections import defaultdict
+from typing import Annotated, List, Optional
 
 from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.requests import HTTPConnection
 from pydantic import BaseModel, Field
 
 from interpreter import LexerError, ParseError, compile_glossa, run_glossa
 from interactive import InteractiveSession, done_event
 from exercises import EXERCISES
 from flowchart import FlowchartTooBig, flowcharts
+from guards import BodyLimit, Limiter, client_ip, refuse_invalid
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("glossa")
@@ -35,6 +38,7 @@ app = FastAPI(
     title="ΓΛΩΣΣΑ Online IDE",
     description="Web interpreter for Greek high-school ΑΕΠΠ pseudocode",
     version="1.0.0",
+    openapi_url=None,   # χωρίς δημόσιο κατάλογο των διευθύνσεων στο /docs
 )
 
 app.add_middleware(
@@ -43,44 +47,35 @@ app.add_middleware(
         # local dev
         "http://localhost:5173",
         "http://localhost:3000",
+        # μόνο η δική μας διεύθυνση: ό,τι αρχίζει από pseudocode-gr στο vercel.app μπορεί να το πάρει ο καθένας
+        "https://pseudocode-gr.vercel.app",
     ],
-    allow_origin_regex=r"https://pseudocode-gr.*\.vercel\.app",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],     # χωρίς cookies: ο λογαριασμός δουλεύει μόνο από το ίδιο domain
+    allow_headers=["Content-Type"],
 )
+app.add_middleware(BodyLimit)
+app.add_exception_handler(RequestValidationError, refuse_invalid)
 
-# ── Simple in-memory rate limiter ──────────────────────────────────────────────
-from collections import defaultdict
-_rate: dict[str, list[float]] = defaultdict(list)
-RATE_WINDOW   = 60   # seconds
-RATE_MAX_REQS = 30   # per window per IP
-MAX_CODE_LENGTH = 50_000
-
-def _client_ip(conn: HTTPConnection) -> str:
-    """Client address behind nginx (X-Real-IP) or Render (X-Forwarded-For).
-    Without this, every user behind the proxy would share one rate limit."""
-    forwarded = conn.headers.get("x-real-ip") or conn.headers.get("x-forwarded-for", "").split(",")[0]
-    return forwarded.strip() or (conn.client.host if conn.client else "unknown")
-
-def _check_rate(ip: str, max_reqs: Optional[int] = None):
-    now = time.time()
-    reqs = [t for t in _rate[ip] if now - t < RATE_WINDOW]
-    if len(reqs) >= (max_reqs or RATE_MAX_REQS):
-        raise HTTPException(status_code=429,
-                            detail=f"Πάτησες πολλές φορές σε λίγη ώρα. Περίμενε {RATE_WINDOW} δευτερόλεπτα.")
-    reqs.append(now)
-    _rate[ip] = reqs
+# Οι μαθητές μιας τάξης έχουν συχνά την ίδια IP
+RATE_WINDOW      = 60    # δευτερόλεπτα
+TOO_OFTEN        = f"Πάτησες πολλές φορές σε λίγη ώρα. Περίμενε {RATE_WINDOW} δευτερόλεπτα."
+MAX_CODE_LENGTH  = 50_000
+MAX_INPUT_LENGTH = 10_000   # χαρακτήρες για κάθε ΔΙΑΒΑΣΕ
+_rate    = Limiter(30, RATE_WINDOW, TOO_OFTEN)     # εκτελέσεις και διαγράμματα
+_ws_rate = Limiter(120, RATE_WINDOW, TOO_OFTEN)    # εκτελέσεις από τον editor
 
 
-# ── Λογαριασμοί ────────────────────────────────────────────────────────────────
+# ── Λογαριασμοί και επικοινωνία ────────────────────────────────────────────────
 # Υπάρχουν μόνο όπου υπάρχει βάση. Στην εφαρμογή υπολογιστή δεν φορτώνεται καν ο κώδικάς τους.
 if os.environ.get("DATABASE_URL"):
     from sqlalchemy.exc import OperationalError
     from accounts.api import make_router
     from accounts.store import AccountStore
+    from contact import make_contact_router
 
-    app.include_router(make_router(AccountStore(os.environ["DATABASE_URL"]), _client_ip))
+    store = AccountStore(os.environ["DATABASE_URL"])
+    app.include_router(make_router(store))
+    app.include_router(make_contact_router(store))
 
     @app.exception_handler(OperationalError)
     def database_down(_request: Request, error: OperationalError):
@@ -91,11 +86,15 @@ else:
     def no_accounts():
         return {"enabled": False, "can_reset": False, "account": None}
 
+    @app.post("/api/contact")
+    def no_contact():
+        raise HTTPException(503, "Το μήνυμα δεν στάλθηκε. Η φόρμα δεν είναι διαθέσιμη αυτή τη στιγμή.")
+
 
 # ── Schemas ────────────────────────────────────────────────────────────────────
 class ExecuteRequest(BaseModel):
     code:   str   = Field(..., max_length=MAX_CODE_LENGTH)
-    inputs: List[str] = Field(default_factory=list, max_length=200)
+    inputs: List[Annotated[str, Field(max_length=MAX_INPUT_LENGTH)]] = Field(default_factory=list, max_length=200)
 
 class ExecuteResponse(BaseModel):
     success:    bool
@@ -112,9 +111,9 @@ def health():
 
 
 @app.post("/api/execute", response_model=ExecuteResponse)
-async def execute(req: ExecuteRequest, request: Request):
-    ip = _client_ip(request)
-    _check_rate(ip)
+def execute(req: ExecuteRequest, request: Request):   # χωρίς async: σε δικό του thread, αλλιώς σταματούν όλοι οι άλλοι
+    ip = client_ip(request)
+    _rate.check(ip)
 
     t0 = time.perf_counter()
     result = run_glossa(req.code, req.inputs)
@@ -131,8 +130,9 @@ async def execute(req: ExecuteRequest, request: Request):
 
 
 @app.post("/api/validate")
-async def validate(req: ExecuteRequest, request: Request):
+def validate(req: ExecuteRequest, request: Request):
     """Check syntax, declarations and types — does not execute."""
+    _rate.check(client_ip(request))
     try:
         compile_glossa(req.code)
         return {"valid": True, "error": None, "error_line": 0}
@@ -169,7 +169,7 @@ class CodeRequest(BaseModel):
 @app.post("/api/flowchart")
 def flowchart(req: CodeRequest, request: Request):
     """Flowcharts of the main program and its subprograms, or what is wrong with the code."""
-    _check_rate(_client_ip(request))
+    _rate.check(client_ip(request))
     try:
         # JSONResponse: ο έλεγχος του FastAPI ξαναμπαίνει σε κάθε επίπεδο και δεν αντέχει πολλά ΑΛΛΙΩΣ_ΑΝ
         return JSONResponse({"charts": flowcharts(compile_glossa(req.code)), "error": None, "error_line": 0})
@@ -201,10 +201,10 @@ def explain(result: dict) -> str:
 
 
 @app.post("/api/grade", response_model=GradeResponse)
-async def grade(req: GradeRequest, request: Request):
+def grade(req: GradeRequest, request: Request):
     """Run code against exercise test cases and return pass/fail per test."""
-    ip = _client_ip(request)
-    _check_rate(ip)
+    ip = client_ip(request)
+    _rate.check(ip)
 
     # Find the exercise
     exercise = next((e for e in EXERCISES if e["id"] == req.exercise_id), None)
@@ -241,40 +241,9 @@ async def grade(req: GradeRequest, request: Request):
     return GradeResponse(passed=passed, total=len(results), results=results)
 
 
-# ── Contact form ──────────────────────────────────────────────────────────────
-import json as _json
-from pathlib import Path as _Path
-from datetime import datetime as _dt
-
-class ContactRequest(BaseModel):
-    name:    str = Field(..., min_length=1, max_length=100)
-    email:   str = Field("", max_length=200)
-    message: str = Field(..., min_length=1, max_length=2000)
-
-_CONTACT_FILE = _Path(__file__).parent / "contacts.jsonl"
-
-@app.post("/api/contact")
-async def contact(req: ContactRequest):
-    entry = {
-        "ts":      _dt.utcnow().isoformat(),
-        "name":    req.name,
-        "email":   req.email,
-        "message": req.message,
-    }
-    try:
-        with _CONTACT_FILE.open("a", encoding="utf-8") as f:
-            f.write(_json.dumps(entry, ensure_ascii=False) + "\n")
-    except Exception as e:
-        logger.error("contact write error: %s", e)
-        raise HTTPException(status_code=500, detail="Το μήνυμα δεν στάλθηκε. Δοκίμασε ξανά.")
-    logger.info("contact from=%s email=%s", req.name, req.email)
-    return {"ok": True}
-
-
 # ── WebSocket interactive execution ────────────────────────────────────────────
 MAX_SESSIONS        = 100   # ταυτόχρονες εκτελέσεις· κάθε μία κρατά ένα thread
 MAX_SESSIONS_PER_IP = 40    # χωράει μια σχολική τάξη πίσω από κοινή IP
-WS_RATE_MAX_REQS    = 120   # ανά RATE_WINDOW ανά IP
 START_TIMEOUT       = 10    # δευτερόλεπτα αναμονής για το πρώτο μήνυμα
 
 _ws_executor = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_SESSIONS)
@@ -291,7 +260,7 @@ def _session_rejection(ip: str, code: object) -> Optional[str]:
             or _active_sessions.get(ip, 0) >= MAX_SESSIONS_PER_IP):
         return "Τρέχουν πολλά προγράμματα αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
     try:
-        _check_rate(f"ws:{ip}", WS_RATE_MAX_REQS)
+        _ws_rate.check(ip)
     except HTTPException as e:
         return e.detail
     return None
@@ -306,7 +275,7 @@ async def _relay_commands(websocket: WebSocket, session: InteractiveSession):
     while True:
         msg = await websocket.receive_json()
         if msg.get("type") == "input":
-            session.provide_input(str(msg.get("value", "")))
+            session.provide_input(str(msg.get("value", ""))[:MAX_INPUT_LENGTH])
         elif msg.get("type") in ("step", "continue"):
             session.resume(msg["type"] == "step", _line_numbers(msg.get("breakpoints")))
 
@@ -345,7 +314,7 @@ async def _run_session(websocket: WebSocket, code: str, breakpoints: set[int], s
 @app.websocket("/ws/execute")
 async def ws_execute(websocket: WebSocket):
     await websocket.accept()
-    ip = _client_ip(websocket)
+    ip = client_ip(websocket)
     try:
         data = await asyncio.wait_for(websocket.receive_json(), START_TIMEOUT)
         code = data.get("code", "")

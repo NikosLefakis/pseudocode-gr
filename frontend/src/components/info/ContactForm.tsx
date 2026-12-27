@@ -4,7 +4,7 @@ import { CREATOR } from '../../infoContent'
 import type { InfoPage } from '../../pages'
 import { PageAnchor } from './InfoScreen'
 
-// Τα όρια του διακομιστή (ContactRequest στο backend/main.py)
+// Τα όρια του διακομιστή (ContactRequest στο backend/contact.py)
 const MAX = { name: 100, email: 200, message: 2000 }
 type Field = keyof typeof MAX
 
@@ -48,16 +48,22 @@ export function ContactForm({ go }: { go: (page: InfoPage | null) => void }) {
   )
   return (
     <form ref={form} onSubmit={send} noValidate className="contact">
-      <label htmlFor={`${id}name`}>Όνομα</label>
-      <input {...props('name')} autoComplete="name" onChange={e => change('name', e.target.value)} />
-      {note('name', 'Αρκεί το μικρό σου όνομα.', 'Γράψε ένα όνομα.')}
-      <label htmlFor={`${id}email`}>Email, προαιρετικό</label>
-      <input {...props('email')} type="email" autoComplete="email" onChange={e => change('email', e.target.value)} />
-      {note('email', 'Χρειάζεται μόνο αν θέλεις απάντηση.', '')}
-      <label htmlFor={`${id}message`}>Μήνυμα</label>
-      <textarea {...props('message')} rows={6} onChange={e => change('message', e.target.value)} />
-      {note('message', 'Αν βρήκες λάθος, γράψε τι έκανες, τι περίμενες και τι έγινε.', 'Γράψε το μήνυμά σου.')}
-      {status === 'failed' && <p role="alert" className="is-bad">Το μήνυμα δεν στάλθηκε. Δοκίμασε ξανά σε λίγο ή γράψε από το <a href={CREATOR.site} target="_blank" rel="noopener noreferrer">nikoslefakis.vercel.app</a>.</p>}
+      <div className="contact-field">
+        <label htmlFor={`${id}name`}>Όνομα</label>
+        <input {...props('name')} autoComplete="name" onChange={e => change('name', e.target.value)} />
+        {note('name', 'Αρκεί το μικρό σου όνομα.', 'Γράψε ένα όνομα.')}
+      </div>
+      <div className="contact-field">
+        <label htmlFor={`${id}email`}>Email, προαιρετικό</label>
+        <input {...props('email')} type="email" autoComplete="email" onChange={e => change('email', e.target.value)} />
+        {note('email', 'Χρειάζεται μόνο αν θέλεις απάντηση.', '')}
+      </div>
+      <div className="contact-field is-wide">
+        <label htmlFor={`${id}message`}>Μήνυμα</label>
+        <textarea {...props('message')} rows={6} onChange={e => change('message', e.target.value)} />
+        {note('message', 'Αν βρήκες λάθος, γράψε τι έκανες, τι περίμενες και τι έγινε.', 'Γράψε το μήνυμά σου.')}
+      </div>
+      {status === 'failed' && <p role="alert" className="is-bad is-wide">Το μήνυμα δεν στάλθηκε. Δοκίμασε ξανά σε λίγο ή γράψε από το <a href={CREATOR.site} target="_blank" rel="noopener noreferrer">nikoslefakis.vercel.app</a>.</p>}
       <div className="contact-end">
         <button type="submit" data-dense className="pill" disabled={status === 'sending'}><strong>{status === 'sending' ? 'Στέλνεται…' : 'Αποστολή'}</strong></button>
         <p>Πώς χρησιμοποιούνται τα στοιχεία σου: <PageAnchor path="/aporrito" go={go}>Απόρρητο</PageAnchor></p>

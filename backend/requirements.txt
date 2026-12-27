@@ -1,6 +1,10 @@
 fastapi>=0.111.0
 uvicorn[standard]>=0.29.0
 pydantic>=2.0.0
-python-multipart>=0.0.9
 sqlalchemy>=2.0,<3
 psycopg[binary]>=3.2,<4
+
+# Έρχονται μαζί με τα παραπάνω· εδώ ορίζεται η πρώτη έκδοση χωρίς γνωστά κενά ασφάλειας
+anyio>=4.14.2
+h11>=0.16.0
+idna>=3.15

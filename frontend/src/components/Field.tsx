@@ -14,7 +14,7 @@ export function Field({ label, note, problem, type = 'text', onChange, ...input 
     <div>
       <label htmlFor={id} className="block pb-1.5 font-semibold">{label}</label>
       <div className="relative">
-        <input id={id} type={isPassword && shown ? 'text' : type} spellCheck={false} autoCapitalize="none" {...input}
+        <input id={id} type={isPassword && shown ? 'text' : type} spellCheck={false} autoCapitalize="none" data-autofocus={input.autoFocus || undefined} {...input}
           onChange={e => onChange(e.target.value)} aria-invalid={Boolean(problem)} aria-describedby={under ? `${id}-note` : undefined}
           className={`field ${isPassword ? 'pr-[92px]' : ''}`} />
         {isPassword && (

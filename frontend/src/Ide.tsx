@@ -244,7 +244,7 @@ export function Ide({ profile, library, account, onProfile, onLeave, onDelete }:
 
   const topBar = (
     <>
-      <TopBar profile={profile} onProfile={() => setProfileOpen(true)} onSearch={() => setPaletteOpen(true)}>
+      <TopBar profile={profile} avatar={appearance.avatar} onProfile={() => setProfileOpen(true)} onSearch={() => setPaletteOpen(true)}>
         {!compact && runButtons}
       </TopBar>
       {sync?.status === 'signed-out' && (
@@ -258,8 +258,9 @@ export function Ide({ profile, library, account, onProfile, onLeave, onDelete }:
   )
   const dialogs = (
     <>
-      {profileOpen && <ProfileDialog profile={profile} files={files} solved={workspace.solved} sync={sync} account={account}
-        onClose={() => setProfileOpen(false)} onChange={onProfile} onLeave={onLeave} onDelete={onDelete} />}
+      {profileOpen && <ProfileDialog profile={profile} avatar={appearance.avatar} files={files} solved={workspace.solved} sync={sync} account={account}
+        onClose={() => setProfileOpen(false)} onOpen={open} onAvatar={avatar => setAppearance(a => ({ ...a, avatar }))}
+        onChange={onProfile} onLeave={onLeave} onDelete={onDelete} />}
       {naming && (
         <Dialog title={naming === 'new' ? 'Νέο πρόγραμμα' : 'Μετονομασία'} onClose={() => setNaming(null)}>
           <NameForm label="Όνομα" action={naming === 'new' ? 'Δημιουργία' : 'Αλλαγή'} max={MAX_TITLE} focused
@@ -278,7 +279,7 @@ export function Ide({ profile, library, account, onProfile, onLeave, onDelete }:
     <div lang="el" className="flex h-dvh select-none flex-col text-[15px] leading-snug">
       {topBar}
       <main className="min-h-0 flex-1">
-        <div className={phoneTab === 'code' ? 'flex h-full flex-col' : 'hidden'}>
+        <div className={phoneTab === 'code' ? 'workspace flex h-full flex-col' : 'hidden'}>
           {tabs}{path}
           <div className="min-h-0 flex-1">{phone ? <PhoneEditor {...editorProps} /> : <CodeEditor {...editorProps} />}</div>
           <div className="shrink-0 overflow-x-auto border-t border-rule bg-bar p-1.5">{runButtons}</div>
@@ -310,7 +311,7 @@ export function Ide({ profile, library, account, onProfile, onLeave, onDelete }:
       <div className="flex min-h-0 flex-1">
         <ViewRail view={view} onView={toggleView} />
         {view && <div className="w-[248px] shrink-0 overflow-y-auto border-r border-rule bg-side py-3.5">{panes[view]}</div>}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className="workspace flex min-w-0 flex-1 flex-col">
           {tabs}{path}
           <div className="min-h-0 flex-1"><CodeEditor {...editorProps} /></div>
           <ResizeHandle height={bottomHeight} onHeight={setBottomHeight} />

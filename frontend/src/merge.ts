@@ -1,3 +1,4 @@
+import { parseAvatar, type AvatarLook } from './avatar.ts'
 import { suggestTitle } from './programs.ts'
 import { newId } from './storage.ts'
 import { INITIAL_APPEARANCE, parseAppearance, type Appearance } from './theme.ts'
@@ -9,10 +10,13 @@ export interface Work { programs: Program[]; codes: Record<string, string>; solv
 const sorted = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)))
 
 /** Πάντα με την ίδια σειρά, ώστε ίδια δουλειά να δίνει ίδιο κείμενο. */
-export const workOf = ({ programs, codes, solved }: Workspace, { base, own, fontSize }: Appearance): Work => ({
+export const workOf = ({ programs, codes, solved }: Workspace, { base, own, fontSize, avatar }: Appearance): Work => ({
   programs: programs.map(({ id, title, changed }) => ({ id, title, changed })),
-  codes: sorted(codes), solved: [...new Set(solved)].sort(), appearance: { base, own: sorted(own), fontSize },
+  codes: sorted(codes), solved: [...new Set(solved)].sort(), appearance: { base, own: sorted(own), fontSize, ...dressed(avatar) },
 })
+// Η αρχική εικόνα δεν γράφεται, όπως και όταν διαβάζεται από τον διακομιστή· αλλιώς οι δύο πλευρές δεν θα έβγαιναν ποτέ ίδιες
+const dressed = (look?: AvatarLook) => { const avatar = parseAvatar(look); return avatar && { avatar } }
+
 export const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export function parseWork(value: unknown): Work | null {

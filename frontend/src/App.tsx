@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { bringAccount, flushWork, forgetAccount, loadSynced, logOut, type AccountState } from './account'
 import { useAccount, useResetToken } from './accountHooks'
 import { AuthDialog, ResetDialog, type AuthMode } from './components/AuthDialog'
+import { growInto } from './components/landing/motion'
 import { Site } from './components/landing/Site'
 import { Start } from './components/landing/Start'
 import { SharedDialog } from './components/SharedDialog'
@@ -26,8 +27,9 @@ export default function App() {
   const enter = (next: Profile | null, fileId?: string) => {
     if (next && fileId) saveWorkspace(openFile(loadWorkspace(next.id), fileId), next.id)
     saveActiveProfile(next)
-    setProfile(next)
-    window.scrollTo(0, 0)
+    const show = () => { setProfile(next); window.scrollTo(0, 0) }
+    if (next && !profile && !page) growInto(show)
+    else show()
   }
 
   /* ── λογαριασμός ────────────────────────────────────────────────────── */

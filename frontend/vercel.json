@@ -1,11 +1,23 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "installCommand": "rm -rf node_modules && npm install",
+  "installCommand": "npm ci",
   "framework": "vite",
   "rewrites": [
     { "source": "/api/account", "destination": "https://pseudocode-gr.onrender.com/api/account" },
     { "source": "/api/account/:path*", "destination": "https://pseudocode-gr.onrender.com/api/account/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/ https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/ https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pseudocode-gr.onrender.com wss://pseudocode-gr.onrender.com; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/monaco-editor@0.50.0/; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" }
+      ]
+    }
   ]
 }

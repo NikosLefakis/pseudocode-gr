@@ -218,7 +218,7 @@ export function ColorsPane({ appearance, colors, onChange }: {
           </label>
         ))}
         <PanelButton className="mt-3 w-full" disabled={untouched && base === INITIAL_APPEARANCE.base}
-          onClick={() => onChange({ ...INITIAL_APPEARANCE, fontSize })}>Αρχικά χρώματα</PanelButton>
+          onClick={() => onChange({ ...appearance, base: INITIAL_APPEARANCE.base, own: {} })}>Αρχικά χρώματα</PanelButton>
         <div role="group" aria-label="Μέγεθος γραμμάτων στον κώδικα" className="flex items-center gap-2 pt-6">
           <span className="flex-1">Μέγεθος κώδικα</span>
           <IconButton label="Μικρότερα γράμματα" disabled={fontSize <= FONT_SIZES.min}

@@ -1,4 +1,5 @@
 import type * as Monaco from 'monaco-editor'
+import { parseAvatar, type AvatarLook } from './avatar.ts'
 import { isRecord, profileKey, readStored, writeStored } from './storage.ts'
 
 export type BaseTheme = 'dark' | 'light'
@@ -31,6 +32,7 @@ export interface Appearance {
   base: BaseTheme
   own: Partial<Record<PickedColor, string>>
   fontSize: number
+  avatar?: AvatarLook      // μόνο αν διάλεξε κάτι
 }
 export const INITIAL_APPEARANCE: Appearance = { base: 'dark', own: {}, fontSize: FONT_SIZES.initial }
 
@@ -140,11 +142,12 @@ export const loadAppearance = (profileId = '') => parseAppearance(readStored(pro
 
 export function parseAppearance(saved: unknown): Appearance {
   if (!isRecord(saved)) return INITIAL_APPEARANCE
-  const own = isRecord(saved.own) ? saved.own : {}
+  const own = isRecord(saved.own) ? saved.own : {}, avatar = parseAvatar(saved.avatar)
   return {
     base: saved.base === 'light' ? 'light' : 'dark',
     own: Object.fromEntries(Object.entries(own).filter(([key, value]) => key in PICKERS && HEX.test(String(value)))),
     fontSize: clampFontSize(Number(saved.fontSize)),
+    ...(avatar && { avatar }),
   }
 }
 

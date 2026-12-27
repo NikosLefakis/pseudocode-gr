@@ -21,6 +21,7 @@ logger = logging.getLogger("glossa")
 
 INPUT_TIMEOUT = 300      # δευτερόλεπτα αναμονής για κάθε ΔΙΑΒΑΣΕ ή παύση
 MAX_OUTPUT    = 50_000   # χαρακτήρες εξόδου ανά εκτέλεση
+MAX_WAITING   = 1_000    # τιμές ή εντολές που στάλθηκαν πριν τις ζητήσει το πρόγραμμα· οι υπόλοιπες χάνονται
 
 
 class SessionCancelled(Exception):
@@ -49,10 +50,12 @@ class InteractiveSession:
         self._table = ValueTable(self._interpreter.variables)
 
     def provide_input(self, value: str):
-        self._inputs.put(value)
+        if self._inputs.qsize() < MAX_WAITING:
+            self._inputs.put(value)
 
     def resume(self, stepping: bool, breakpoints: Iterable[int]):
-        self._commands.put((stepping, frozenset(breakpoints)))
+        if self._commands.qsize() < MAX_WAITING:
+            self._commands.put((stepping, frozenset(breakpoints)))
 
     def cancel(self):
         self._cancelled.set()

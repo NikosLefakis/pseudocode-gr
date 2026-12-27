@@ -6,8 +6,11 @@ import {
 import { exportProfile, importProfile } from '../src/backup.ts'
 import { freeName, nameProblem } from '../src/names.ts'
 import { addProgram } from '../src/programs.ts'
-import { editFile, loadWorkspace, markSolved, saveWorkspace } from '../src/workspace.ts'
-import { INITIAL_APPEARANCE, loadAppearance, saveAppearance } from '../src/theme.ts'
+import { editFile, loadWorkspace, markSolved, parseWorkspace, saveWorkspace } from '../src/workspace.ts'
+import { contrast, INITIAL_APPEARANCE, loadAppearance, parseAppearance, saveAppearance } from '../src/theme.ts'
+import { AVATAR_COLORS } from '../src/avatar.ts'
+import { nextExercise, type GlossaFile } from '../src/library.ts'
+import { isSame, mergeWork, parseWork, workOf } from '../src/merge.ts'
 import { DEMO_CODE, DEMO_END, demoAt } from '../src/demo.ts'
 import { explainLine } from '../src/explain.ts'
 
@@ -141,4 +144,29 @@ test('the demo of the landing page explains the real values', () => {
   assert.equal(explain(2), 'Ισχύει 0 < 100;')
   assert.equal(explain(3), 'ποσό ← 0 + 40')
   assert.equal(explain(DEMO_END - 1), 'ΓΡΑΨΕ 3')
+})
+
+test('the avatar keeps only what is on the lists, and its colours are readable', () => {
+  assert.deepEqual(parseAppearance({ avatar: { color: '#7c3aed', mark: 'π' } }).avatar, { color: '#7c3aed', mark: 'π' })
+  assert.deepEqual(parseAppearance({ avatar: { color: 'url(x)', mark: 'π', evil: 1 } }).avatar, { color: '', mark: 'π' })
+  for (const avatar of [undefined, 'x', {}, { color: '', mark: '' }, { color: 'red', mark: '<b>' }]) {
+    assert.equal('avatar' in parseAppearance({ avatar }), false)
+  }
+  for (const { color, name } of AVATAR_COLORS) if (color) assert.ok(contrast('#ffffff', color) >= 4.5, name)
+})
+
+test('the avatar travels with the account and the newer choice wins', () => {
+  const plain = workOf(parseWorkspace(null), INITIAL_APPEARANCE)
+  const dressed = workOf(parseWorkspace(null), { ...INITIAL_APPEARANCE, avatar: { color: '#be185d', mark: '' } })
+  assert.deepEqual(parseWork(JSON.parse(JSON.stringify(dressed))), dressed)
+  const undressed = workOf(parseWorkspace(null), { ...INITIAL_APPEARANCE, avatar: { color: '', mark: '' } })
+  assert.ok(isSame(undressed, plain) && isSame(parseWork(JSON.parse(JSON.stringify(undressed))), undressed))
+  assert.deepEqual(mergeWork(plain, plain, dressed).appearance.avatar, { color: '#be185d', mark: '' })
+  assert.deepEqual(mergeWork(plain, dressed, plain).appearance.avatar, { color: '#be185d', mark: '' })
+})
+
+test('the next exercise is the first one not solved', () => {
+  const files = ['a', 'b', 'c'].map(id => ({ id }) as GlossaFile)
+  assert.equal(nextExercise(files, ['a', 'c'])?.id, 'b')
+  assert.equal(nextExercise(files, ['a', 'b', 'c']), undefined)
 })

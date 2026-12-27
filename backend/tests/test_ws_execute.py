@@ -34,7 +34,7 @@ def url():
 
 @pytest.fixture(autouse=True)
 def clean_rate_limits():
-    main._rate.clear()
+    main._ws_rate.clear()
 
 
 async def start(url, body, options=None, **kwargs):
@@ -130,7 +130,7 @@ def test_full_server_answers_instead_of_hanging(url, monkeypatch):
 
 
 def test_rate_limit(url, monkeypatch):
-    monkeypatch.setattr(main, "WS_RATE_MAX_REQS", 2)
+    monkeypatch.setattr(main._ws_rate, "times", 2)
 
     async def scenario():
         return [(await run(url, "ΓΡΑΨΕ 1"))[1]["success"] for _ in range(3)]

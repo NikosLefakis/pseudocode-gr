@@ -14,8 +14,8 @@ jobs:
     defaults: { run: { working-directory: desktop, shell: bash } }
     env: { PYTHONUTF8: 1 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with: { node-version: 22 }
       - run: python3 -m pip install uv --break-system-packages || python -m pip install uv
       - run: node scripts/build-renderer.js
@@ -37,9 +37,9 @@ jobs:
           Get-Process Pseudocode | Format-List Name, MainWindowTitle, Responding
           Stop-Process -Name Pseudocode
       - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with: { name: window, path: desktop/window.png }
       # Δικό μας zip, γιατί το upload-artifact χάνει τα δικαιώματα εκτέλεσης και τους συνδέσμους του Mac
       - run: ${{ runner.os == 'macOS' && 'ditto -c -k --keepParent dist/Pseudocode.app' || '7z a -tzip' }} Pseudocode-${{ matrix.name }}.zip ${{ runner.os == 'Windows' && './dist/Pseudocode' || '' }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with: { name: "Pseudocode-${{ matrix.name }}", path: "desktop/Pseudocode-*.zip", if-no-files-found: error }

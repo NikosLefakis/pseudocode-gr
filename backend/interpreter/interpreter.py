@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 import random
 import sys
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .ast_nodes import *
@@ -45,7 +46,10 @@ class StepLimitExceeded(Exception):
 
 
 MAX_STEPS     = 200_000   # guard against infinite loops
+MAX_CPU_SECONDS = 5       # χρόνος επεξεργαστή, χωρίς την αναμονή σε ΔΙΑΒΑΣΕ ή παύση
+STEPS_PER_CLOCK = 256     # κάθε πόσα βήματα κοιτά το ρολόι
 MAX_OUTPUT    = 5_000     # characters; truncate beyond this
+TOO_MANY_STEPS  = "Το πρόγραμμα έκανε πάρα πολλά βήματα και σταμάτησε. Μήπως μια επανάληψη δεν τελειώνει ποτέ;"
 TOO_MUCH_OUTPUT = "Το πρόγραμμα έγραψε πάρα πολλά και σταμάτησε. Μήπως μια επανάληψη δεν τελειώνει ποτέ;"
 
 # Το MAX_STEPS μετρά πράξεις, όχι το κόστος τους: μία μόνο πράξη (9^9^9) ή λίγοι
@@ -194,7 +198,10 @@ class Interpreter:
         self._trace_fn = trace_fn            # callable(line, check, counter) -> None, πριν από κάθε εντολή
         self._env      = Environment()       # εκεί όπου βρίσκεται τώρα η εκτέλεση
         self._output   : List[str] = []
+        self._out_chars = 0
         self._steps    = 0
+        self._next_clock = 0
+        self._deadline = math.inf
         self._depth    = 0
         self._functions: Dict[str, FunctionDef]  = {}
         self._procedures: Dict[str, ProcedureDef] = {}
@@ -202,6 +209,7 @@ class Interpreter:
     # ── Public interface ──────────────────────────────────────────────────
     def execute(self, program: Program) -> str:
         """Run a parsed Program and return all output as a single string."""
+        self._deadline = time.thread_time() + MAX_CPU_SECONDS
         # Register subprograms
         for f in program.functions:
             self._functions[f.name.upper()] = f
@@ -447,14 +455,14 @@ class Interpreter:
 
         return self._compare(op, left, right, node.line)
 
-    @staticmethod
-    def _compare(op: str, left: Any, right: Any, line: int) -> bool:
+    def _compare(self, op: str, left: Any, right: Any, line: int) -> bool:
         if op == '=':
             return left == right
         if op == '<>':
             return left != right
         if op in ('<', '>', '<=', '>='):
             if isinstance(left, str) and isinstance(right, str):
+                self._tick((len(left) + len(right)) // CELLS_PER_STEP)
                 left, right = alphabetical_key(left), alphabetical_key(right)
             try:
                 if op == '<':  return left < right
@@ -712,7 +720,8 @@ class Interpreter:
             self._output_fn(text)
         else:
             self._output.append(text)
-            if sum(len(s) for s in self._output) > MAX_OUTPUT:
+            self._out_chars += len(text)
+            if self._out_chars > MAX_OUTPUT:
                 self._output.append('\n[Η έξοδος περικόπηκε]\n')
                 raise StepLimitExceeded(TOO_MUCH_OUTPUT)
 
@@ -720,10 +729,11 @@ class Interpreter:
     def _tick(self, cost: int = 1):
         self._steps += cost
         if self._steps > MAX_STEPS:
-            raise StepLimitExceeded(
-                "Το πρόγραμμα έκανε πάρα πολλά βήματα και σταμάτησε. "
-                "Μήπως μια επανάληψη δεν τελειώνει ποτέ;"
-            )
+            raise StepLimitExceeded(TOO_MANY_STEPS)
+        if self._steps >= self._next_clock:
+            self._next_clock = self._steps + STEPS_PER_CLOCK
+            if time.thread_time() > self._deadline:
+                raise StepLimitExceeded(TOO_MANY_STEPS)
 
     @staticmethod
     def _num(v: Any, line: int) -> float:

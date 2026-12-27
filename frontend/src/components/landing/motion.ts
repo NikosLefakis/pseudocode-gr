@@ -16,7 +16,7 @@ export function useOnScreen<T extends Element>(share: number) {
   return [ref, visible] as const
 }
 
-type WithTransition = Document & { startViewTransition?: (update: () => void) => { ready: Promise<void> } }
+type WithTransition = Document & { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } }
 
 /** Η αλλαγή απλώνεται σαν κύκλος από το σημείο που πατήθηκε. Σε παλιό browser γίνεται απλώς αμέσως. */
 export function spreadFrom(target: Element, update: () => void) {
@@ -30,4 +30,14 @@ export function spreadFrom(target: Element, update: () => void) {
       { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
       { duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', pseudoElement: '::view-transition-new(root)' })
   }).catch(() => {})   // η μετάβαση ακυρώνεται αν πατηθεί άλλο χρώμα πριν τελειώσει
+}
+
+/** Το πλαίσιο με τον κώδικα της αρχικής μεγαλώνει και γίνεται ο χώρος του κώδικα στην εφαρμογή. */
+export function growInto(update: () => void) {
+  const page = document as WithTransition, root = document.documentElement
+  if (!page.startViewTransition || reducedMotion()) return update()
+  root.dataset.move = 'open'       // τα ονόματα της μετάβασης ισχύουν μόνο τώρα, για να μη μπλέκουν με την αλλαγή χρωμάτων
+  const { ready, finished } = page.startViewTransition(() => flushSync(update))
+  ready.catch(() => {})
+  finished.catch(() => {}).finally(() => { delete root.dataset.move })
 }

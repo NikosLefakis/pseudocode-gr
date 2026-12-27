@@ -1,6 +1,7 @@
 import { IS_DESKTOP } from '../config'
 import type { ReactNode } from 'react'
 import { isActive, type RunState } from '../runState'
+import type { AvatarLook } from '../avatar'
 import { isGuest, type Profile } from '../profiles'
 import { DESKTOP_PAGES, PAGES, type InfoPage } from '../pages'
 import type { Sync } from '../accountHooks'
@@ -32,9 +33,9 @@ export function RunButtons({ run, onRun, onStep, onStop, compact }: RunActions &
 }
 
 /* ── Πάνω μπάρα ─────────────────────────────────────────────────────────── */
-interface TopBarProps { profile: Profile; onProfile: () => void; onSearch: () => void; children?: ReactNode }
+interface TopBarProps { profile: Profile; avatar?: AvatarLook; onProfile: () => void; onSearch: () => void; children?: ReactNode }
 
-export const TopBar = ({ profile, onProfile, onSearch, children }: TopBarProps) => (
+export const TopBar = ({ profile, avatar, onProfile, onSearch, children }: TopBarProps) => (
   <header className="flex h-[52px] shrink-0 items-center gap-3.5 border-b border-rule bg-bar px-3">
     <Logo />
     <strong className="hidden shrink-0 text-base sm:block lg:w-[150px]">PseudocodeGR</strong>
@@ -47,7 +48,7 @@ export const TopBar = ({ profile, onProfile, onSearch, children }: TopBarProps) 
       {children}
       <button type="button" onClick={onProfile} aria-haspopup="dialog" title="Ρυθμίσεις προφίλ"
         className="flex min-h-[40px] max-w-[170px] items-center gap-2 rounded-full py-1 pl-1 pr-3 font-semibold hover:bg-hover">
-        <Avatar name={profile.name} /><span className="truncate">{isGuest(profile) ? 'Προφίλ' : profile.name}</span>
+        <Avatar name={profile.name} look={avatar} /><span className="truncate">{isGuest(profile) ? 'Προφίλ' : profile.name}</span>
       </button>
     </div>
   </header>

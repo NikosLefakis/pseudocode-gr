@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { accountProfile } from '../../profiles'
+import { loadAppearance } from '../../theme'
 import type { AuthMode } from '../AuthDialog'
 import { Avatar } from '../Avatar'
 import type { AccountEntry } from './Site'
@@ -17,7 +19,7 @@ export function AccountButtons({ accounts: { enabled, account }, onAuth, onResum
   return (
     <div className="account-buttons">
       <button type="button" data-dense onClick={open} disabled={status === 'opening'} className="is-me" aria-label={`Άνοιγμα ως ${account.name}`}>
-        <Avatar name={account.name} /><span>{status === 'opening' ? 'Ανοίγει…' : status === 'failed' ? 'Δοκίμασε ξανά' : account.name}</span>
+        <Avatar name={account.name} look={loadAppearance(accountProfile(account).id).avatar} /><span>{status === 'opening' ? 'Ανοίγει…' : status === 'failed' ? 'Δοκίμασε ξανά' : account.name}</span>
       </button>
     </div>
   )

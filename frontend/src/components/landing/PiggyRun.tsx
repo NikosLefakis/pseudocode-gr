@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { DEMO_CODE, DEMO_END, DEMO_GOAL, DEMO_OUTPUT, demoAt } from '../../demo'
 import { CodeView } from './CodeView'
 import { reducedMotion, useOnScreen } from './motion'
 import { Pig3D } from './Pig3D'
+import { RollingNumber } from './RollingNumber'
 
 const STEP_MS = 950, FIRST_STEP_MS = 1700, AGAIN_MS = 5000          // στην αρχή περιμένει να μπει η σελίδα
 const CONTROLS = 'button, a, input, textarea, select, dialog'
@@ -36,14 +37,17 @@ export function PiggyRun({ light }: { light: boolean }) {
 
   const run = demoAt(step)
   const [amount, months] = run.variables.map(v => v.value)
+  const [saved, setSaved] = useState(0)        // όσα έχουν ήδη πέσει μέσα· το κέρμα θέλει χρόνο ως εκεί
+  const paidLine = step ? demoAt(step - 1).line : 0
+  const coinFrom = () => ref.current?.querySelector(`[data-line="${paidLine}"] .text-num`) ?? null
   const action = finished ? 'Από την αρχή' : 'Επόμενη εντολή'
   return (
     <section ref={ref} aria-label="Δοκιμή" className="tool">
       <CodeView code={DEMO_CODE} line={finished ? 0 : run.line} />
-      <Pig3D amount={Number(amount ?? 0)} goal={DEMO_GOAL} happy={finished} light={light} label={action} onPress={next} />
+      <Pig3D amount={Number(amount ?? 0)} goal={DEMO_GOAL} happy={finished} light={light} moving={visible} label={action} coinFrom={coinFrom} onLand={setSaved} onPress={next} />
       <div className="tool-bar">
-        <Value name="ποσό" value={amount} />
-        <Value name="μήνες" value={months} />
+        <Value name="ποσό">{amount == null ? '–' : <RollingNumber value={saved} />}</Value>
+        <Value name="μήνες" key={months}>{months ?? '–'}</Value>
         <span className={`tool-output ${finished ? 'is-on' : ''}`}>Έγραψε <b>{finished ? DEMO_OUTPUT : ''}</b></span>
         <button type="button" data-dense onClick={next} className="tool-next">{action}<kbd>Space</kbd></button>
       </div>
@@ -51,7 +55,4 @@ export function PiggyRun({ light }: { light: boolean }) {
   )
 }
 
-// Το key ξαναπαίζει την κίνηση μόνο όταν αλλάξει η τιμή
-const Value = ({ name, value }: { name: string; value: string | null | undefined }) => (
-  <span className="tool-value">{name} <b key={value ?? ''}>{value ?? '–'}</b></span>
-)
+const Value = ({ name, children }: { name: string; children: ReactNode }) => <span className="tool-value">{name} <b>{children}</b></span>

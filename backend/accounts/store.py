@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Λογαριασμοί, συνδέσεις και δουλειά των μαθητών στη βάση δεδομένων."""
+"""Λογαριασμοί, συνδέσεις, δουλειά των μαθητών και μηνύματα επικοινωνίας στη βάση δεδομένων."""
 
 from __future__ import annotations
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import (Column, Engine, Float, ForeignKey, Integer, MetaData, String, Table, Text, create_engine,
+from sqlalchemy import (Column, DateTime, Engine, Float, ForeignKey, Integer, MetaData, String, Table, Text, create_engine,
                         delete, insert, select, update)
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
@@ -41,6 +42,14 @@ _resets = Table(
     Column("account", String(32), ForeignKey("accounts.id"), nullable=False, index=True),
     Column("expires", Float, nullable=False),
 )
+_messages = Table(
+    "messages", _metadata,
+    Column("id", String(32), primary_key=True),
+    Column("created", DateTime(timezone=True), nullable=False),   # διαβάζεται με το μάτι, στον πίνακα της βάσης
+    Column("name", String(100), nullable=False),
+    Column("email", String(200), nullable=False),
+    Column("message", Text, nullable=False),
+)
 
 
 class EmailTaken(Exception):
@@ -52,8 +61,9 @@ def _engine_for(url: str) -> Engine:
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             url = "postgresql+psycopg://" + url[len(prefix):]
+    # hide_parameters: αλλιώς ένα σφάλμα θα έγραφε στα logs emails, μηνύματα και αποτυπώματα κωδικών
     # pool_pre_ping: οι δωρεάν βάσεις κλείνουν τις συνδέσεις όταν δεν χρησιμοποιούνται
-    return create_engine(url, pool_pre_ping=True)
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
 
 class AccountStore:
@@ -94,6 +104,12 @@ class AccountStore:
                 db.execute(update(_accounts).where(_accounts.c.id == account).values(values))
         except IntegrityError:
             raise EmailTaken
+
+    def change_email(self, account: str, email: str):
+        """Οι σύνδεσμοι επαναφοράς που πήγαν στο παλιό email παύουν να ισχύουν."""
+        self.change(account, email=email)
+        with self._begin() as db:
+            db.execute(delete(_resets).where(_resets.c.account == account))
 
     def remove(self, account: str):
         with self._begin() as db:
@@ -164,6 +180,12 @@ class AccountStore:
         with self._begin() as db:
             return db.execute(update(_accounts).where(_accounts.c.id == account, _accounts.c.version == version)
                               .values(data=data, version=version + 1)).rowcount == 1
+
+    # ── Επικοινωνία ────────────────────────────────────────────────────────────
+    def add_message(self, name: str, email: str, message: str):
+        with self._begin() as db:
+            db.execute(insert(_messages).values(id=uuid.uuid4().hex, created=datetime.now(timezone.utc),
+                                                name=name, email=email, message=message))
 
 
 def _one(result) -> Optional[dict]:
