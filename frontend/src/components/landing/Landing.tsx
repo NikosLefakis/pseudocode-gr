@@ -9,11 +9,11 @@ import { Icon, Logo } from '../icons'
 import { PageAnchor } from '../info/InfoScreen'
 import { AccountButtons } from './AccountButtons'
 import { Entry } from './Entry'
-import { Showcase } from './Showcase'
+import { PiggyRun } from './PiggyRun'
 import type { AccountEntry, Colors } from './Site'
 import { Swatches } from './Swatches'
 
-/** Η αρχική σελίδα: τι είναι, οι λήψεις και η ίδια η εφαρμογή σε χρήση. */
+/** Η αρχική σελίδα σε μία οθόνη: ένα πρόγραμμα που τρέχει και οι λήψεις. */
 export function Landing({ appearance, onAppearance, go, onEnter, ...account }: Colors & AccountEntry & { go: (page: InfoPage | null) => void; onEnter: (profile: Profile) => void }) {
   const [entering, setEntering] = useState(false)
 
@@ -34,20 +34,23 @@ export function Landing({ appearance, onAppearance, go, onEnter, ...account }: C
         </div>
       </header>
       <main className="home">
-        <h1 className="display">Γράψε και τρέξε ΓΛΩΣΣΑ στον υπολογιστή σου</h1>
-        <p className="home-lead">Δωρεάν για την ΑΕΠΠ της Γ΄ Λυκείου. Όταν ένα πρόγραμμα δεν τρέχει, σου λέει στα ελληνικά ποια γραμμή φταίει και τι να αλλάξεις.</p>
+        <div className="intro">
+          <h1 className="display">Γράψε ΓΛΩΣΣΑ. Δες τη να τρέχει.</h1>
+          <p>Δωρεάν περιβάλλον προγραμματισμού για την ΑΕΠΠ, που σου εξηγεί κάθε λάθος στα ελληνικά.</p>
+        </div>
+        <PiggyRun light={appearance.base === 'light'} />
         <nav aria-label="Λήψη" className="get">
-          {DOWNLOADS.map(({ id, name, url }) => (
-            url ? <a key={id} href={url} download className="pill">{Icon.download}Λήψη για {name}</a>
-                : <span key={id} className="pill pill-soon">{name}: ετοιμάζεται</span>
+          {DOWNLOADS.map(({ id, name, detail, url }) => (
+            url ? <a key={id} href={url} download className="pill">{Icon.download}<Choice name={name} detail={detail} /></a>
+                : <span key={id} className="pill pill-soon"><Choice name={name} detail="Ετοιμάζεται" /></span>
           ))}
-          <button type="button" data-dense onClick={() => setEntering(true)} className={`pill pill-open ${hasDownload ? '' : 'is-main'}`}>Άνοιγμα στον browser</button>
-          <p className="get-note">{DOWNLOADS.map(({ name, detail }) => `${name}: ${detail}`).join('. ')}. Στον υπολογιστή δουλεύει και χωρίς ίντερνετ.</p>
+          <button type="button" data-dense onClick={() => setEntering(true)} className={`pill pill-open ${hasDownload ? '' : 'is-main'}`}><Choice name="Άνοιγμα στον browser" detail="Χωρίς εγκατάσταση" />{Icon.chevron}</button>
         </nav>
-        <Showcase />
       </main>
       <footer>{PAGES.map(({ id, name, path }) => <PageAnchor key={id} path={path} go={go}>{name}</PageAnchor>)}</footer>
       {entering && <Dialog title="Καλώς ήρθες" onClose={() => setEntering(false)}><Entry onEnter={enter} onAuth={account.accounts.enabled && !account.accounts.account ? auth : undefined} /></Dialog>}
     </div>
   )
 }
+
+const Choice = ({ name, detail }: { name: string; detail: string }) => <span><strong>{name}</strong><small>{detail}</small></span>

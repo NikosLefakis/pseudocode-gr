@@ -1,18 +1,14 @@
+import type { CSSProperties } from 'react'
 import { CodeText } from '../CodeText'
 
-/** Κώδικας μόνο για ανάγνωση: η τρέχουσα γραμμή, η γραμμή με λάθος και ο δρομέας. */
-export function CodeView({ code, line = 0, wrong = 0, caret }: { code: string; line?: number; wrong?: number; caret?: { line: number; column: number } }) {
+/** Κώδικας μόνο για ανάγνωση, με αριθμούς γραμμών και σημάδι στην τρέχουσα. */
+export function CodeView({ code, line }: { code: string; line: number }) {
   return (
     <ol className="code-view font-mono">
-      {line > 0 && <li aria-hidden="true" className="now-bar" style={{ transform: `translateY(calc(${line - 1} * var(--line)))` }} />}
-      {code.split('\n').map((text, i) => {
-        const here = caret?.line === i + 1 ? caret.column : undefined
-        return (
-          <li key={i} data-line={i + 1} className={`code-line ${wrong === i + 1 ? 'is-wrong' : ''}`}>
-            <CodeText text={text.slice(0, here)} />{here !== undefined && <><i className="caret" /><CodeText text={text.slice(here)} /></>}
-          </li>
-        )
-      })}
+      <li aria-hidden="true" className="now-bar" style={{ transform: `translateY(calc(${Math.max(line, 1) - 1} * var(--line)))`, opacity: line ? 1 : 0 }} />
+      {code.split('\n').map((text, i) => (
+        <li key={i} aria-current={line === i + 1 ? 'step' : undefined} data-line={i + 1} className="code-line" style={{ '--i': i } as CSSProperties}><CodeText text={text} /></li>
+      ))}
     </ol>
   )
 }
