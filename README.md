@@ -235,6 +235,27 @@ docker compose up -d --build
 Για HTTPS, τοποθέτησε τα πιστοποιητικά SSL στον φάκελο `ssl/` και
 ενημέρωσε το `nginx.conf` αναλόγως.
 
+### Λογαριασμοί (προαιρετικό)
+
+Χωρίς `DATABASE_URL` όλα δουλεύουν όπως πριν και η σύνδεση δεν εμφανίζεται πουθενά. Οι μεταβλητές μπαίνουν στο περιβάλλον
+του backend, ποτέ στον κώδικα:
+
+| Μεταβλητή | Τι είναι |
+|---|---|
+| `DATABASE_URL` | Διεύθυνση PostgreSQL. Οι πίνακες φτιάχνονται μόνοι τους στην πρώτη χρήση. |
+| `RESEND_API_KEY`, `MAIL_FROM`, `SITE_URL` | Για το «Ξέχασα τον κωδικό»: κλειδί του [Resend](https://resend.com), αποστολέας από δικό σου domain, διεύθυνση του site. Αν λείπει κάποια, η επιλογή δεν εμφανίζεται. |
+
+Το cookie της σύνδεσης πρέπει να ανήκει στο ίδιο domain με τη σελίδα. Στο Vercel το κάνει ο κανόνας `/api/account` του
+`frontend/vercel.json`: αν αλλάξει η διεύθυνση του backend, άλλαξέ την κι εκεί.
+
+Τοπικά, με SQLite:
+
+```bash
+cd backend && DATABASE_URL=sqlite:////tmp/pseudocode-dev.db uvicorn main:app --port 8000
+```
+
+Τα tests τρέχουν σε SQLite. Για PostgreSQL δώσε `TEST_DATABASE_URL` με μια **άδεια** βάση, γιατί σβήνουν τους πίνακές της.
+
 ## Ασφάλεια Production
 
 - **Rate limiting:** 20 αιτήσεις/λεπτό ανά IP (nginx + FastAPI)

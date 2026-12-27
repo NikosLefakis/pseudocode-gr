@@ -11,7 +11,7 @@ const NOT_IN_NAMES = /[^A-Za-z0-9Α-Ωα-ωΆ-Ώά-ώ]+/   // όσα δέχετ�
 
 export const programFile = ({ id, title }: Program): GlossaFile => ({
   id, kind: 'own', title, category: 'Δικά μου', fileName: `${title}.gls`, starter: '',
-  text: 'Γράψε εδώ ό,τι πρόγραμμα θέλεις. Αποθηκεύεται αυτόματα σε αυτή τη συσκευή.',
+  text: 'Γράψε εδώ ό,τι πρόγραμμα θέλεις. Αποθηκεύεται αυτόματα.',
 })
 
 export const titlesOf = (w: Workspace, except?: string) => w.programs.filter(p => p.id !== except).map(p => p.title)

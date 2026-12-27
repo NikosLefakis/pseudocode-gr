@@ -4,6 +4,7 @@
   "installCommand": "rm -rf node_modules && npm install",
   "framework": "vite",
   "rewrites": [
+    { "source": "/api/account/:path*", "destination": "https://pseudocode-gr.onrender.com/api/account/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

@@ -13,7 +13,7 @@ export function FileTabs({ files, active, onOpen, onClose }: {
       {files.map(({ id, title, fileName }) => {
         const isActive = id === active
         return (
-          <div key={id} ref={isActive ? activeTab : undefined} className={`flex shrink-0 items-center border-b-2 border-r border-r-rule pr-1 ${isActive ? 'border-b-kw bg-edit' : 'border-b-transparent'}`}>
+          <div key={id} ref={isActive ? activeTab : undefined} className={`flex shrink-0 items-center border-r border-r-rule pr-1 ${isActive ? 'bg-edit shadow-[inset_0_2px_0_var(--go)]' : ''}`}>
             <button type="button" onClick={() => onOpen(id)} aria-pressed={isActive} title={title}
               className={`min-h-[40px] whitespace-nowrap pl-4 pr-1 ${isActive ? 'font-semibold' : 'text-mute hover:text-ink'}`}>{fileName}</button>
             <IconButton label={`Κλείσιμο: ${title}`} onClick={() => onClose(id)}>{Icon.close}</IconButton>

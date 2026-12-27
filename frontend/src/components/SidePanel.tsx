@@ -10,7 +10,7 @@ export function FileInfo({ file, grading, onGrade, onKeep }: {
 }) {
   return (
     <section className="space-y-2">
-      <h1 className="break-words text-xl font-bold leading-tight">{file.title}</h1>
+      <h1 className="break-words text-xl font-bold leading-tight tracking-tight">{file.title}</h1>
       {file.difficulty && <p className="text-mute">{file.difficulty}</p>}
       <p className="select-text whitespace-pre-line">{file.text}</p>
       {file.inputs && file.inputs.length > 0 && (
@@ -30,7 +30,7 @@ export function NextStep({ run, code }: { run: RunState; code: string }) {
   if (run.status !== 'paused') return null
   return (
     <section className="space-y-1.5" aria-live="polite">
-      <h2 className="text-[17px] font-bold">Τώρα θα εκτελεστεί</h2>
+      <h2 className="text-base font-semibold">Τώρα θα εκτελεστεί</h2>
       <p className="break-words font-mono text-[17px]">
         {explainLine(code.split('\n')[run.line - 1] ?? '', run.check, run.variables)}
       </p>
@@ -42,7 +42,7 @@ export function NextStep({ run, code }: { run: RunState; code: string }) {
 export function Variables({ run }: { run: RunState }) {
   return (
     <section className="space-y-1.5">
-      <h2 className="text-[17px] font-bold">Μεταβλητές{run.scope && ` στο ${run.scope}`}</h2>
+      <h2 className="text-base font-semibold">Μεταβλητές{run.scope && ` στο ${run.scope}`}</h2>
       {run.variables.length ? (
         <dl>{run.variables.map(v => <VariableRow key={v.name} variable={v} previous={run.previous} />)}</dl>
       ) : <p className="text-mute">Οι τιμές τους εμφανίζονται όταν τρέξει το πρόγραμμα.</p>}

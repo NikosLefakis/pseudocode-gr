@@ -20,14 +20,14 @@ export function SharedDialog({ shared, profile, onKeep, onClose }: {
   return (
     <Dialog title={shared.title || 'Πρόγραμμα από σύνδεσμο'} onClose={onClose}>
       <p>Κάποιος μοιράστηκε αυτό το πρόγραμμα μαζί σου.</p>
-      <pre tabIndex={0} aria-label="Κώδικας" className="max-h-[45vh] select-text overflow-auto rounded border border-rule bg-edit p-3 font-mono text-[14px] leading-relaxed">
+      <pre tabIndex={0} aria-label="Κώδικας" className="max-h-[45vh] select-text overflow-auto rounded-lg border border-rule bg-edit p-3 font-mono text-[14px] leading-relaxed">
         {shared.code.split('\n').map((line, i) => <div key={i} className="min-h-[1lh]"><CodeText text={line} /></div>)}
       </pre>
       {owners.length > 0 && (
         <label className="block space-y-1">
           <span className="block font-semibold">Σε ποιο προφίλ να μπει;</span>
           <select value={owner.id} onChange={e => setOwner(owners.find(p => p.id === e.target.value) ?? GUEST)}
-            className="h-10 w-full rounded border border-mute bg-edit px-2 text-base">
+            className="field">
             {[GUEST, ...owners].map(({ id, name }) => <option key={id} value={id}>{name || 'Χωρίς προφίλ'}</option>)}
           </select>
         </label>

@@ -41,7 +41,7 @@ export function AppWindow({ scene: { file }, moment: { code, run, caret, problem
           </aside>
         )}
       </div>
-      {!compact && <StatusBar run={run} hasProblem={Boolean(problem)} position={`Γραμμή ${at.line}, στήλη ${at.column + 1}`} onProblems={ignore} onInfo={ignore} />}
+      {!compact && <StatusBar sync={null} run={run} hasProblem={Boolean(problem)} position={`Γραμμή ${at.line}, στήλη ${at.column + 1}`} onProblems={ignore} onInfo={ignore} />}
     </div>
   )
 }

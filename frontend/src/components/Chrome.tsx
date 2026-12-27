@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { isActive, type RunState } from '../runState'
 import { isGuest, type Profile } from '../profiles'
 import { DESKTOP_PAGES, PAGES, type InfoPage } from '../pages'
+import type { Sync } from '../accountHooks'
+import { Avatar } from './Avatar'
 import { Icon, Logo } from './icons'
 import { MOD } from './ui'
 
@@ -11,13 +13,13 @@ export interface RunActions { onRun: () => void; onStep: () => void; onStop: () 
 
 export function RunButtons({ run, onRun, onStep, onStop, compact }: RunActions & { run: RunState; compact: boolean }) {
   const paused = run.status === 'paused', busy = isActive(run) && !paused
-  const plainButton = 'flex min-h-[40px] items-center gap-2 rounded-[5px] px-3 font-semibold enabled:hover:bg-hover disabled:opacity-50'
-  const shortcut = (key: string) => !compact && <kbd className="font-mono text-[13px] font-semibold">{key}</kbd>
+  const plainButton = 'flex min-h-[40px] items-center gap-2 rounded-lg px-3 font-medium enabled:hover:bg-hover disabled:opacity-50'
+  const shortcut = (key: string) => !compact && <kbd className="key">{key}</kbd>
   return (
     <div role="group" aria-label="Εκτέλεση" className="flex shrink-0 gap-1.5 whitespace-nowrap">
       {!compact && (   // στη στενή οθόνη η εκτέλεση είναι στην κάτω πλοήγηση
         <button type="button" onClick={onRun} disabled={busy}
-          className="flex min-h-[40px] items-center gap-2 rounded-[5px] bg-go px-4 font-bold text-on-go disabled:opacity-50">
+          className="flex min-h-[40px] items-center gap-2 rounded-lg bg-go px-4 font-semibold text-on-go transition hover:brightness-110 active:scale-[.98] disabled:opacity-50">
           {Icon.run}{paused ? 'Συνέχεια' : 'Εκτέλεση'}{shortcut('F5')}
         </button>
       )}
@@ -37,15 +39,15 @@ export const TopBar = ({ profile, onProfile, onSearch, children }: TopBarProps) 
     <Logo />
     <strong className="hidden shrink-0 text-base sm:block lg:w-[150px]">pseudocode.gr</strong>
     <button type="button" onClick={onSearch} aria-label="Βρες αρχείο ή εντολή"
-      className="flex min-h-[38px] min-w-0 max-w-[380px] flex-1 items-center justify-between gap-3 overflow-hidden whitespace-nowrap rounded-[5px] border border-rule bg-edit px-3 text-mute hover:bg-hover">
+      className="flex min-h-[38px] min-w-0 max-w-[380px] flex-1 items-center justify-between gap-3 overflow-hidden whitespace-nowrap rounded-lg border border-rule bg-edit pl-3 pr-2 text-mute hover:bg-hover">
       <span className="truncate">Βρες αρχείο ή εντολή</span>
-      <kbd className="hidden font-mono text-[13px] font-semibold lg:block">{MOD}K</kbd>
+      <kbd className="key hidden lg:block">{MOD}K</kbd>
     </button>
     <div className="ml-auto flex items-center gap-2">
       {children}
-      <button type="button" onClick={onProfile} aria-haspopup="dialog" title="Προφίλ"
-        className="max-w-[130px] truncate rounded-[5px] border border-rule px-3 min-h-[40px] font-semibold hover:bg-hover">
-        {isGuest(profile) ? 'Προφίλ' : profile.name}
+      <button type="button" onClick={onProfile} aria-haspopup="dialog" title="Ρυθμίσεις προφίλ"
+        className="flex min-h-[40px] max-w-[170px] items-center gap-2 rounded-full py-1 pl-1 pr-3 font-semibold hover:bg-hover">
+        <Avatar name={profile.name} /><span className="truncate">{isGuest(profile) ? 'Προφίλ' : profile.name}</span>
       </button>
     </div>
   </header>
@@ -62,9 +64,9 @@ export const ViewRail = ({ view, onView, horizontal = false }: { view: View | nu
   <nav aria-label="Προβολές" className={`flex shrink-0 bg-bar ${horizontal ? 'border-b border-rule' : 'w-[76px] flex-col border-r border-rule'}`}>
     {VIEWS.map(([id, name]) => (
       <button key={id} type="button" onClick={() => onView(id)} aria-pressed={view === id}
-        className={`flex min-h-[64px] flex-col items-center justify-center gap-1 px-0.5 py-2 text-xs font-medium hover:bg-hover
-          ${horizontal ? 'min-w-0 flex-1' : id === 'colors' ? 'mt-auto' : ''} ${view === id ? 'bg-side text-ink' : 'text-mute'}`}>
-        {Icon[id]}{name}
+        className={`flex min-h-[64px] flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-xs font-medium hover:text-ink
+          ${horizontal ? 'min-w-0 flex-1' : id === 'colors' ? 'mt-auto' : ''} ${view === id ? 'text-ink' : 'text-mute'}`}>
+        <span className={`grid h-8 w-11 place-items-center rounded-lg ${view === id ? 'bg-go text-on-go' : ''}`}>{Icon[id]}</span>{name}
       </button>
     ))}
   </nav>
@@ -92,8 +94,12 @@ export function statusText({ status, line }: RunState): string {
   }
 }
 
-export const StatusBar = ({ run, hasProblem, position, onProblems, onInfo }: {
-  run: RunState; hasProblem: boolean; position: string; onProblems: () => void; onInfo: (page: InfoPage) => void
+const SYNC_NAMES: Record<Sync['status'], string> = {
+  saved: 'Στον λογαριασμό', saving: 'Αποθηκεύεται…', offline: 'Χωρίς σύνδεση', 'signed-out': 'Αποσυνδέθηκες', refused: 'Δεν αποθηκεύτηκε',
+}
+
+export const StatusBar = ({ run, sync, hasProblem, position, onProblems, onInfo }: {
+  run: RunState; sync: Sync | null; hasProblem: boolean; position: string; onProblems: () => void; onInfo: (page: InfoPage) => void
 }) => (
   <div className="flex h-7 shrink-0 items-stretch gap-3 overflow-hidden whitespace-nowrap border-t border-rule bg-bar pr-3 text-[13px] leading-[27px]">
     <span role="status" className={`px-4 font-semibold ${isActive(run) ? 'bg-go text-on-go' : ''}`}>{statusText(run)}</span>
@@ -101,6 +107,7 @@ export const StatusBar = ({ run, hasProblem, position, onProblems, onInfo }: {
       {hasProblem ? '1 πρόβλημα' : 'Κανένα πρόβλημα'}
     </button>
     <span className="text-mute">{position}</span>
+    {sync && <span className="text-mute">{SYNC_NAMES[sync.status]}</span>}
     <InfoLinks onOpen={onInfo} className="ml-auto" />
   </div>
 )

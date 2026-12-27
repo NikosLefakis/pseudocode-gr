@@ -14,7 +14,7 @@ export function ProgramActions({ program, onRename, onCopy, onDownload, onDelete
         <PanelButton className="!px-2" onClick={onRename}>Μετονομασία</PanelButton>
         <PanelButton className="!px-2" onClick={onCopy}>Αντίγραφο</PanelButton>
         <PanelButton className="!px-2" onClick={onDownload}>Κατέβασμα</PanelButton>
-        <PanelButton className="!border-transparent !px-2 text-bad" onClick={onDelete}>Διαγραφή</PanelButton>
+        <PanelButton className="!border-transparent !bg-transparent !px-2 text-bad !shadow-none hover:!bg-hover" onClick={onDelete}>Διαγραφή</PanelButton>
       </div>
     </section>
   )

@@ -23,7 +23,7 @@ export function FlowchartDialog({ code, onGoTo, onClose }: { code: string; onGoT
   const error  = failure || reply?.error
   const line   = reply?.error_line ?? 0
   return (
-    <Dialog wide title="Διάγραμμα ροής" onClose={onClose}>
+    <Dialog size="wide" title="Διάγραμμα ροής" onClose={onClose}>
       {!reply && !failure && <p role="status" className="text-mute">Σχεδιάζεται…</p>}
       {error && (
         <div role="alert" className="space-y-3">

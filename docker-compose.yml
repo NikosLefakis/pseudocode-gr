@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     environment:
       - PYTHONUNBUFFERED=1
+      - DATABASE_URL=${DATABASE_URL:-}   # κενό: χωρίς λογαριασμούς
     expose:
       - "8000"
 

@@ -43,7 +43,7 @@ export function BottomPanel(props: BottomPanelProps) {
         <div role="group" aria-label="Προβολή αποτελεσμάτων" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
           {(Object.keys(names) as BottomTab[]).map(id => (
             <button key={id} type="button" onClick={() => onTab(id)} aria-pressed={tab === id}
-              className={`min-h-[40px] shrink-0 border-b-2 px-2 font-semibold sm:px-3 ${tab === id ? 'border-kw' : 'border-transparent text-mute hover:text-ink'}`}>
+              className={`min-h-[40px] shrink-0 border-b-2 px-2 font-medium sm:px-3 ${tab === id ? 'border-go' : 'border-transparent text-mute hover:text-ink'}`}>
               {names[id]}
             </button>
           ))}

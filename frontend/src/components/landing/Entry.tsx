@@ -2,11 +2,12 @@ import { useId, useState } from 'react'
 import { STORAGE_PLACE } from '../../config'
 import { createProfile, GUEST, loadProfiles, MAX_NAME, type Profile } from '../../profiles'
 import { loadWorkspace } from '../../workspace'
+import type { AuthMode } from '../AuthDialog'
 import { Icon } from '../icons'
 import { NameForm } from '../NameForm'
 
 /** Δημιουργία προφίλ ή είσοδος χωρίς προφίλ. Όποιος έχει ήδη προφίλ σε αυτή τη συσκευή το βλέπει πρώτο. */
-export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean) => void }) {
+export function Entry({ onEnter, onAuth }: { onEnter: (profile: Profile, isNew: boolean) => void; onAuth?: (mode: AuthMode) => void }) {
   const id = useId()
   const [profiles] = useState(loadProfiles)
   return (
@@ -14,7 +15,7 @@ export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean)
       {profiles.length > 0 && (
         <section aria-labelledby={id}>
           <h2 id={id} className="pb-2 font-bold">Διάλεξε το προφίλ σου</h2>
-          <ul className="max-h-[159px] overflow-y-auto rounded-md border border-rule bg-side">
+          <ul className="max-h-[159px] overflow-y-auto rounded-lg border border-rule bg-edit">
             {profiles.map(profile => (
               <li key={profile.id} className="border-b border-rule last:border-b-0">
                 <button type="button" onClick={() => onEnter(profile, false)}
@@ -33,7 +34,12 @@ export function Entry({ onEnter }: { onEnter: (profile: Profile, isNew: boolean)
         help={`Δεν έχει κωδικό και μένει μόνο σε αυτόν τον ${STORAGE_PLACE}.`} />
       <p aria-hidden="true" className="flex items-center gap-3 text-mute before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule">ή</p>
       <button type="button" onClick={() => onEnter(GUEST, false)}
-        className="min-h-[48px] w-full rounded-[5px] border border-mute font-bold hover:bg-hover">Σύνδεση χωρίς προφίλ</button>
+        className="btn min-h-[46px] w-full">Συνέχεια χωρίς προφίλ</button>
+      {onAuth && (
+        <p className="border-t border-rule pt-4 text-mute">
+          Για να βρίσκεις τη δουλειά σου σε κάθε συσκευή: <button type="button" data-dense onClick={() => onAuth('login')} className="font-semibold text-kw underline-offset-4 hover:underline">Σύνδεση</button> ή <button type="button" data-dense onClick={() => onAuth('signup')} className="font-semibold text-kw underline-offset-4 hover:underline">δημιουργία λογαριασμού</button>
+        </p>
+      )}
     </div>
   )
 }

@@ -6,11 +6,13 @@ POST /api/validate  – syntax-check only
 POST /api/flowchart – boxes of the program's flowcharts
 GET  /api/examples  – return example programs
 GET  /api/health    – liveness probe
+/api/account/*      – optional accounts, see accounts/api.py
 """
 
 from __future__ import annotations
 import asyncio
 import concurrent.futures
+import os
 import time
 import logging
 from typing import List, Optional
@@ -71,6 +73,25 @@ def _check_rate(ip: str, max_reqs: Optional[int] = None):
                             detail=f"Πάτησες πολλές φορές σε λίγη ώρα. Περίμενε {RATE_WINDOW} δευτερόλεπτα.")
     reqs.append(now)
     _rate[ip] = reqs
+
+
+# ── Λογαριασμοί ────────────────────────────────────────────────────────────────
+# Υπάρχουν μόνο όπου υπάρχει βάση. Στην εφαρμογή υπολογιστή δεν φορτώνεται καν ο κώδικάς τους.
+if os.environ.get("DATABASE_URL"):
+    from sqlalchemy.exc import OperationalError
+    from accounts.api import make_router
+    from accounts.store import AccountStore
+
+    app.include_router(make_router(AccountStore(os.environ["DATABASE_URL"]), _client_ip))
+
+    @app.exception_handler(OperationalError)
+    def database_down(_request: Request, error: OperationalError):
+        logger.error("database: %s", error.orig)
+        return JSONResponse({"detail": "Ο λογαριασμός σου δεν είναι διαθέσιμος αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."}, 503)
+else:
+    @app.get("/api/account")
+    def no_accounts():
+        return {"enabled": False, "can_reset": False, "account": None}
 
 
 # ── Schemas ────────────────────────────────────────────────────────────────────

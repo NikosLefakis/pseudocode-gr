@@ -21,7 +21,7 @@ interface ExplorerProps {
   onImport: (bytes: ArrayBuffer, fileName: string) => void
 }
 
-const HALF_BUTTON = 'min-h-[40px] rounded-[5px] border border-mute font-semibold hover:bg-hover'
+const HALF_BUTTON = 'btn !px-2'
 
 export function Explorer({ files, status, onRetry, onNew, onImport, ...rest }: ExplorerProps) {
   return (
@@ -31,7 +31,7 @@ export function Explorer({ files, status, onRetry, onNew, onImport, ...rest }: E
         <button type="button" onClick={onNew} className={HALF_BUTTON}>Νέο</button>
         <OpenFile key={rest.active} onFile={onImport} className={HALF_BUTTON}>Από αρχείο</OpenFile>
       </div>
-      {files.filter(f => f.kind === 'own').map(file => <FileButton key={file.id} file={file} indent="pl-4" {...rest} />)}
+      {files.filter(f => f.kind === 'own').map(file => <FileButton key={file.id} file={file} indent="pl-2" {...rest} />)}
       {status === 'loading' && <p className="px-4 py-2 text-mute">Φόρτωση ασκήσεων…</p>}
       {status === 'error' && (
         <div className="space-y-2 px-4 py-2">
@@ -65,10 +65,10 @@ function Folder({ name, files, ...rest }: FileListProps & { name: string; files:
   return (
     <>
       <button type="button" onClick={() => setToggled(!open)} aria-expanded={open}
-        className="flex min-h-[34px] w-full items-center gap-2 px-4 text-left font-semibold hover:bg-hover">
-        <span className={open ? 'rotate-90' : ''}>{Icon.chevron}</span>{name}
+        className="tree-row gap-2 pl-2 font-medium">
+        <span className={`text-mute transition-transform ${open ? 'rotate-90' : ''}`}>{Icon.chevron}</span>{name}
       </button>
-      {open && files.map(file => <FileButton key={file.id} file={file} indent="pl-[34px]" {...rest} />)}
+      {open && files.map(file => <FileButton key={file.id} file={file} indent="pl-[26px]" {...rest} />)}
     </>
   )
 }
@@ -77,7 +77,7 @@ function FileButton({ file, indent, active, solved, withProblem, onOpen }: FileL
   const isActive = file.id === active
   return (
     <button type="button" onClick={() => onOpen(file.id)} aria-current={isActive || undefined}
-      className={`flex min-h-[34px] w-full items-center justify-between gap-2 py-1 pr-3 text-left leading-tight hover:bg-hover ${indent} ${isActive ? 'bg-hover' : ''}`}>
+      className={`tree-row justify-between gap-2 ${indent}`}>
       <span className="min-w-0 break-words">{file.title}</span>
       {withProblem.includes(file.id) ? <strong className="shrink-0 text-[13px] text-bad">1 λάθος</strong>
         : solved.includes(file.id) && <strong className="shrink-0 text-[13px] text-ok">Λύθηκε</strong>}
@@ -102,7 +102,7 @@ export function SearchPane({ files, codeOf, onOpen }: {
       <div className="px-4 pb-2">
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="π.χ. ΟΣΟ" aria-label="Λέξη προς αναζήτηση"
           autoComplete="off" spellCheck={false}
-          className="h-10 w-full rounded border border-mute bg-edit px-2.5 text-base placeholder:text-mute" />
+          className="field" />
         <p className="pt-2 text-mute" aria-live="polite">
           {!wanted ? 'Ψάχνει σε όλα τα αρχεία.' : hits.length === 1 ? '1 γραμμή' : `${hits.length} γραμμές`}
         </p>
@@ -171,7 +171,7 @@ export const HelpPane = () => (
     <PaneTitle>Πλήκτρα</PaneTitle>
     <dl className="grid grid-cols-[96px_1fr] gap-y-2 px-4 pb-5">
       {KEYS.map(([key, action]) => (
-        <div key={key} className="contents"><dt className="font-mono text-[13px] font-semibold">{key}</dt><dd>{action}</dd></div>
+        <div key={key} className="contents"><dt><kbd className="key">{key}</kbd></dt><dd>{action}</dd></div>
       ))}
     </dl>
     <PaneTitle>Εργαλεία</PaneTitle>
@@ -203,7 +203,7 @@ export function ColorsPane({ appearance, colors, onChange }: {
             const chosen = untouched && base === id
             return (
               <button key={id} type="button" aria-pressed={chosen} onClick={() => onChange({ ...appearance, base: id, own: {} })}
-                className={`min-h-[40px] rounded-[5px] border font-semibold hover:bg-hover ${chosen ? 'border-ink bg-hover' : 'border-rule'}`}>
+                className={`btn ${chosen ? '!border-kw !bg-hover' : ''}`}>
                 {name}
               </button>
             )
@@ -213,7 +213,7 @@ export function ColorsPane({ appearance, colors, onChange }: {
           <label key={key} className="grid min-h-[46px] grid-cols-[1fr_52px] items-center gap-x-2.5">
             {name}
             <input type="color" value={colors[key]} onChange={e => onChange({ ...appearance, own: { ...own, [key]: e.target.value } })}
-              className="h-[34px] w-[52px] cursor-pointer rounded-[5px] border border-mute bg-transparent p-0.5" />
+              className="h-[34px] w-[52px] cursor-pointer rounded-lg border border-rule bg-edit p-1" />
             {faint.includes(key) && <span className="col-span-2 pb-1.5 text-[13px] text-bad">Δύσκολα διαβάζεται σε αυτό το φόντο.</span>}
           </label>
         ))}

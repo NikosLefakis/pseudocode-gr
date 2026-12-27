@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { API } from './config'
+import { useSync } from './accountHooks'
 import { gradeSolution } from './grade'
 import { indentCode, upperCommands } from './format'
 import { download, readProgram, titleFromFile } from './files'
@@ -22,7 +23,7 @@ import { NameForm } from './components/NameForm'
 import { Palette, type PaletteItem } from './components/Palette'
 import { ColorsPane, Explorer, HelpPane, SearchPane, StepsPane } from './components/Panes'
 import { PhoneEditor } from './components/PhoneEditor'
-import { ProfileDialog } from './components/ProfileDialog'
+import { ProfileDialog, type AccountActions } from './components/ProfileDialog'
 import { ProgramActions } from './components/ProgramActions'
 import { ResizeHandle } from './components/ResizeHandle'
 import { ShareDialog } from './components/ShareDialog'
@@ -39,18 +40,20 @@ const omit = <T,>(record: Record<string, T>, key: string) =>
 interface IdeProps {
   profile: Profile
   library: Library
+  account: AccountActions
   onProfile: (profile: Profile) => void
   onLeave: () => void        // πίσω στην αρχική σελίδα
   onDelete: () => void
 }
 
-export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps) {
+export function Ide({ profile, library, account, onProfile, onLeave, onDelete }: IdeProps) {
   const { appearance, setAppearance, colors, scheme } = useAppearance(profile.id)
   const compact = useMaxWidth(COMPACT_WIDTH)
   const phone   = useMaxWidth(PHONE_WIDTH)
 
   /* ── αρχεία ─────────────────────────────────────────────────────────── */
   const { workspace, setWorkspace, saved } = useWorkspace(profile, onLeave)
+  const sync = useSync(profile, workspace, appearance, setWorkspace, setAppearance)
   const files  = useMemo(() => [...workspace.programs.map(programFile), ...library.files], [workspace.programs, library.files])
   const file   = files.find(f => f.id === workspace.active) ?? files[0]
   const program = workspace.programs.find(p => p.id === file.id)
@@ -203,7 +206,7 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
     { name: 'Κοινοποίηση με σύνδεσμο', hint: 'Εντολή', go: () => setTool('share') },
     { name: 'Αναζήτηση στον κώδικα', hint: 'Εντολή', go: () => showView('search') },
     { name: 'Διάλεξε χρώματα', hint: 'Εντολή', go: () => showView('colors') },
-    { name: 'Προφίλ και πρόοδος', hint: 'Εντολή', go: () => setProfileOpen(true) },
+    { name: 'Ρυθμίσεις, προφίλ και πρόοδος', hint: 'Εντολή', go: () => setProfileOpen(true) },
     { name: 'Βοήθεια και πλήκτρα', hint: 'Εντολή', go: () => showView('help') },
     ...files.map(f => ({ name: f.title, hint: f.kind === 'example' ? 'Παράδειγμα' : f.category, go: () => open(f.id) })),
   ]
@@ -240,13 +243,22 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
   const runCode = codeOf(files.find(f => f.id === run.fileId) ?? file)
 
   const topBar = (
-    <TopBar profile={profile} onProfile={() => setProfileOpen(true)} onSearch={() => setPaletteOpen(true)}>
-      {!compact && runButtons}
-    </TopBar>
+    <>
+      <TopBar profile={profile} onProfile={() => setProfileOpen(true)} onSearch={() => setPaletteOpen(true)}>
+        {!compact && runButtons}
+      </TopBar>
+      {sync?.status === 'signed-out' && (
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule bg-now px-4 py-1.5">
+          Η σύνδεσή σου έληξε. Οι αλλαγές μένουν σε αυτή τη συσκευή.
+          <button type="button" onClick={() => account.onAuth('login')} className="min-h-[32px] font-semibold text-kw hover:underline">Σύνδεση</button>
+        </div>
+      )}
+      {sync?.status === 'refused' && <p role="alert" className="shrink-0 border-b border-rule bg-side px-4 py-2 text-bad">{sync.problem}</p>}
+    </>
   )
   const dialogs = (
     <>
-      {profileOpen && <ProfileDialog profile={profile} files={files} solved={workspace.solved}
+      {profileOpen && <ProfileDialog profile={profile} files={files} solved={workspace.solved} sync={sync} account={account}
         onClose={() => setProfileOpen(false)} onChange={onProfile} onLeave={onLeave} onDelete={onDelete} />}
       {naming && (
         <Dialog title={naming === 'new' ? 'Νέο πρόγραμμα' : 'Μετονομασία'} onClose={() => setNaming(null)}>
@@ -308,7 +320,7 @@ export function Ide({ profile, library, onProfile, onLeave, onDelete }: IdeProps
           {info}<NextStep run={run} code={runCode} /><Variables run={shownRun} />
         </aside>
       </div>
-      <StatusBar run={shownRun} hasProblem={Boolean(problems[file.id])} position={`Γραμμή ${cursor.line}, στήλη ${cursor.column}`}
+      <StatusBar run={shownRun} sync={sync} hasProblem={Boolean(problems[file.id])} position={`Γραμμή ${cursor.line}, στήλη ${cursor.column}`}
         onProblems={() => showBottom('problems')} onInfo={setInfoPage} />
       {dialogs}
     </div>

@@ -115,7 +115,7 @@ export function monacoTheme(colors: Colors, scheme: BaseTheme): Monaco.editor.IS
     ],
     colors: {
       'editor.background': colors.edit, 'editor.foreground': colors.ink,
-      'editor.lineHighlightBackground': colors.hover, 'editor.lineHighlightBorder': '#00000000',
+      'editor.lineHighlightBackground': colors.hover + '80', 'editor.lineHighlightBorder': '#00000000',
       'editorLineNumber.foreground': colors.mute, 'editorLineNumber.activeForeground': colors.ink,
       'editorCursor.foreground': colors.kw, 'editor.selectionBackground': colors.go + '66',
       'editorIndentGuide.background1': colors.rule, 'focusBorder': '#00000000',

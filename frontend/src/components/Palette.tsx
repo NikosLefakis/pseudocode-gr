@@ -30,17 +30,17 @@ export function Palette({ items, onClose }: { items: PaletteItem[]; onClose: () 
   return (
     <div className="fixed inset-0 z-40 bg-black/40" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Βρες αρχείο ή εντολή" onMouseDown={e => e.stopPropagation()}
-        className="fade-in mx-auto mt-3 w-[min(560px,calc(100%-24px))] rounded-md border border-mute bg-bar p-2 shadow-xl">
+        className="dialog fade-in mx-auto mt-[min(12vh,96px)] w-[min(560px,calc(100%-24px))] !p-2">
         <input autoFocus role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Αναζήτηση"
           aria-activedescendant={found.length ? `palette-${chosen}` : undefined}
           value={query} onChange={e => { setQuery(e.target.value); setChosen(0) }} onKeyDown={onKeyDown}
           autoComplete="off" spellCheck={false} placeholder="π.χ. ψηφία, εκτέλεση, χρώματα"
-          className="h-11 w-full rounded border border-rule bg-edit px-3 text-base placeholder:text-mute" />
+          className="field" />
         <ul id="palette-list" role="listbox" aria-label="Αποτελέσματα" ref={list} className="max-h-[50vh] overflow-y-auto pt-1.5">
           {found.map((item, i) => (
             <li key={`${item.name}/${item.hint}`} id={`palette-${i}`} role="option" aria-selected={i === chosen}
               onClick={() => pick(item)} onMouseMove={() => setChosen(i)}
-              className={`flex min-h-[40px] cursor-pointer items-center justify-between gap-4 rounded px-3 ${i === chosen ? 'bg-hover' : ''}`}>
+              className={`flex min-h-[40px] cursor-pointer items-center justify-between gap-4 rounded-lg px-3 ${i === chosen ? 'bg-hover' : ''}`}>
               {item.name}<span className="shrink-0 text-[13px] text-mute">{item.hint}</span>
             </li>
           ))}

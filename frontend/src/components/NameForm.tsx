@@ -32,8 +32,8 @@ export function NameForm({ label, action, max, taken, onSubmit, initial = '', pl
           autoFocus={focused} onFocus={e => { if (initial) e.target.select() }}
           onChange={e => { setName(e.target.value); setProblem(null) }}
           aria-invalid={Boolean(problem)} aria-describedby={note ? `${id}-note` : undefined}
-          className="h-12 min-w-0 flex-1 rounded-[5px] border border-mute bg-term px-3 text-base placeholder:text-mute" />
-        <button type="submit" className="cta min-h-[48px] shrink-0 px-5">{action}</button>
+          className="field min-w-0 flex-1" />
+        <button type="submit" className="cta min-h-[46px] shrink-0 px-5">{action}</button>
       </div>
       {note && <p id={`${id}-note`} role={problem ? 'alert' : undefined} className={`pt-2 text-sm ${problem ? 'text-bad' : 'text-mute'}`}>{note}</p>}
     </form>

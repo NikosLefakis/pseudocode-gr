@@ -9,3 +9,13 @@ services:
     envVars:
       - key: PORT
         value: 8000
+      # Για τους λογαριασμούς· οι τιμές μπαίνουν στο Render, ποτέ εδώ. Χωρίς DATABASE_URL η λειτουργία είναι κλειστή.
+      - key: DATABASE_URL
+        sync: false
+      # Για το email «Ξέχασα τον κωδικό»
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: SITE_URL
+        sync: false
